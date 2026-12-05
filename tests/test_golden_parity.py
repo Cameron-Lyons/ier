@@ -295,8 +295,6 @@ class TestGoldenExtendedIndices(unittest.TestCase):
     """Locked fixtures for guttman / markov / person_total / midpoint / lz / onset."""
 
     def test_guttman_locked(self) -> None:
-        # Item means 21/8, 5/2, 25/8, 3, 27/8, 11/4 give the easiest-first order
-        # [4, 2, 3, 5, 0, 1]; each value counts harder-item-higher pairs of 15.
         np.testing.assert_array_equal(
             guttman(PARITY_MATRIX, normalize=False), [3, 3, 0, 2, 0, 6, 2, 7]
         )

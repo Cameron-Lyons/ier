@@ -141,7 +141,6 @@ def _fallback_delimiter(sample_lines: list[str], *, header_expected: bool = Fals
         except csv.Error:
             continue
         if candidate == "\t" and not header_expected:
-            # Tabs can also be part of an ordinary whitespace numeric matrix.
             first_line = next((line for line in sample_lines if line.strip()), "")
             if _uses_mixed_numeric_whitespace(first_line):
                 continue
@@ -156,8 +155,6 @@ def _fallback_delimiter(sample_lines: list[str], *, header_expected: bool = Fals
             best_delimiter = candidate
             best_score = score
     if best_delimiter is None and any(line.lstrip().startswith('"') for line in sample_lines):
-        # A quoted single-column CSV has no field separators to sniff. Preserve
-        # its quoting rather than passing literal quotes to whitespace parsing.
         return ","
     return best_delimiter
 
@@ -487,9 +484,6 @@ def _load_input(
     n_rows = 0
     n_items = len(item_indices) if item_indices is not None else None
     select = _cell_selector(item_indices)
-    # float() already parses every complete numeric row exactly as the per-cell
-    # path would. Numeric missing-value tokens such as -99 must instead match
-    # their exact text, so they keep every row on the per-cell path.
     fast_rows = not any(_parses_as_float(token) for token in missing_value_tokens)
 
     for row in data_rows:
@@ -515,9 +509,6 @@ def _load_input(
             try:
                 numeric_values.extend(map(float, cells))
             except ValueError:
-                # Extending retains the converted prefix before the failing cell,
-                # and float() already parsed it as the per-cell path would. Only
-                # the cells from the failing one onward still need cell rules.
                 cells = cells[len(numeric_values) - start :]
             else:
                 cells = ()
@@ -531,7 +522,6 @@ def _load_input(
                 else:
                     numeric_values.extend(map(_parse_numeric_cell, cells))
             except ValueError as err:
-                # The retained prefix length identifies the failing selected cell.
                 offset = len(numeric_values) - start
                 column = item_indices[offset] if item_indices is not None else offset
                 location = (

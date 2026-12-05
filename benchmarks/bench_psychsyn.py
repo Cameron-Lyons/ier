@@ -108,7 +108,6 @@ def main() -> None:
             usable = np.isfinite(correlations)
             expected = available[:, None] & available
         else:
-            # Pair availability depends on shared rows; each item needs three varying responses.
             observed = np.count_nonzero(~np.isnan(data), axis=0)
             spread = np.fmax.reduce(data, axis=0, initial=-np.inf) > np.fmin.reduce(
                 data, axis=0, initial=np.inf

@@ -1,4 +1,4 @@
-# Notes Relative to R Packages
+# Notes relative to R packages
 
 Several R packages implement overlapping careless-responding indices. IER aims
 to provide a NumPy-first Python API with typed orchestration via `screen()` and
@@ -12,7 +12,7 @@ to provide a NumPy-first Python API with typed orchestration via `screen()` and
 | Longest identical string | `careless::longstring` | `longstring_scores()` / registry `"longstring"` |
 | Psychometric synonyms / antonyms | `careless::psychsyn` / `psychant` | `psychsyn()` / `psychant()` |
 | Mahalanobis distance | `careless::mahad` | `mahad()` |
-| Even–odd consistency | `careless::evenodd` | `evenodd(method="halves")` (equals `-careless::evenodd`) |
+| Even-odd consistency | `careless::evenodd` | `evenodd(method="halves")` (equals `-careless::evenodd`) |
 | Person-fit / Guttman errors | PerFit / custom | `guttman()`, `lz()` |
 | Polytomous Guttman errors | `PerFit::Gpoly` / `Gnormed.poly` | `gpoly(normalize=False)` / `gpoly()` |
 | Polytomous U3 | `PerFit::U3poly` | `u3poly()` (not `u3_poly()`) |
@@ -60,7 +60,7 @@ Do **not** expect bit-identical scores without aligning:
   `Gnormed.poly` and `U3poly`, and `Gnormed` for dichotomous items, return 0.
   Incomplete respondents are `NaN` for normalized `gpoly`, `u3poly`, and `ht`
   (raw `gpoly` counts observed step pairs). PerFit's default
-  `NA.method = "Pairwise"` does not impute: it scores incomplete respondents from
+  `NA.method = "Pairwise"` does not impute. It scores incomplete respondents from
   their observed items, and only its `Hotdeck`, `NPModel`, and `PModel` methods
   impute missing responses. U3 weights clip steps passed by every or no
   respondent to half a response from the boundary. The `u3_poly()` index is the
@@ -91,7 +91,7 @@ extremes over every nested response pattern for small scales, and the naive
 `O(N^2 J)` covariance form of Ht in exact integers. Dichotomous `gpoly()` also
 reproduces `guttman()` counts divided by `r * (J - r)`.
 
-JSON copies under `tests/fixtures/parity/` power a harness that loads the same
+JSON copies under `tests/fixtures/parity/` drive a test suite that loads the same
 matrices and expected vectors. Treat JSON as the portable contract if you want
 to regenerate expectations from R and drop in a replacement file.
 
@@ -123,8 +123,8 @@ If you need parity with an existing R pipeline:
 ## What IER adds for Python users
 
 - Unified `screen()` / `composite()` registry with soft per-index errors
-- Shared `IndexOptions` config object (sole config surface for orchestration APIs)
-- Strict typing (`py.typed`) and CI across Python 3.11–3.14
+- Shared `IndexOptions` config object (sole config object for orchestration APIs)
+- Strict typing (`py.typed`) and CI across Python 3.11 to 3.14
 - Dependency-free statistical routines with an optional matplotlib plotting extra
 - CLI: `ier screen data.csv` / `ier composite data.csv` with JSON/CSV export
 - Explicit documentation that composite logistic scores are uncalibrated

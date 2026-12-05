@@ -1,4 +1,4 @@
-# Threshold Guidance
+# Threshold guidance
 
 There is no universal cutoff that separates attentive from careless responders
 across all surveys. Thresholds depend on item content, scale length, incentive
@@ -33,14 +33,14 @@ Public flagging helpers reject non-finite fixed thresholds, Boolean lookalikes,
 and nonscalar arrays instead of silently returning misleading flags. Numeric
 strings and zero-dimensional numeric arrays remain accepted for compatibility;
 values too large to convert to a finite float raise `ValueError`. Percentile-based
-helpers additionally reject percentiles outside `[0, 100]`. Their boundary rule
-matches `screen()`: fixed cutoffs are inclusive (at or beyond the cutoff), while
+helpers also reject percentiles outside `[0, 100]`. Their boundary rule
+matches `screen()`. Fixed cutoffs are inclusive (at or beyond the cutoff), while
 sample-percentile cutoffs use strict tail comparisons so ties at the estimated
 percentile are not flagged. The legacy `lz_flag()` and
 `individual_reliability_flag()` helpers use strict low-side comparisons.
 
 Screen percentile overrides use the same directional convention as the global
-setting: a value `p` resolves high-direction indices at `p` and low-direction
+setting. A value `p` resolves high-direction indices at `p` and low-direction
 indices at `100-p`. Fixed and percentile overrides are mutually exclusive for an
 index. The returned `threshold_sources` and `percentiles` mappings make the
 resolved rule auditable alongside the numeric `thresholds`.
@@ -51,7 +51,7 @@ policy alongside the cutoff because `pass`, `fail`, `omit`, and `propagate` enco
 different assumptions about unanswered checks.
 
 The composite command exposes the same rule through mutually exclusive
-`--threshold` and `--percentile` options. Flagging is opt-in: without either
+`--threshold` and `--percentile` options. Flagging is opt-in. Without either
 option, composite output contains scores only. The resolved cutoff and its
 fixed or percentile source are retained in self-describing output formats.
 

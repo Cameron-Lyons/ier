@@ -1,4 +1,4 @@
-# Security Policy
+# Security policy
 
 ## Supported versions
 
@@ -23,4 +23,4 @@ available, a patched release will be published and credit given if you want it.
 IER is a scientific library that processes local survey matrices. Typical risks
 are dependency vulnerabilities and misuse of untrusted input files via the CLI.
 Reports about statistical methodology disagreements are out of scope for this
-policy — please open a regular issue instead.
+policy. Open a regular issue instead.

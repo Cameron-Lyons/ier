@@ -14,7 +14,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._row_statistics import _row_mean_std_counts_block, row_slices
 from ier._validation import (
     MatrixLike,
@@ -28,7 +28,7 @@ def _endpoint_matcher(
     dtype: np.dtype[np.generic], lower: float, upper: float
 ) -> Callable[[np.ndarray], np.ndarray]:
     """Prepare endpoint comparisons without rounding responses to scalar bounds."""
-    endpoints: list[int | np.float64] = []
+    endpoints: list[int | float] = []
     for value in (lower, upper):
         if dtype.kind in "iu":
             limits = np.iinfo(dtype.name)
@@ -38,11 +38,10 @@ def _endpoint_matcher(
                 or not limits.min <= value <= limits.max
             ):
                 continue
-            endpoint: int | np.float64 = int(value)
+            endpoint: int | float = int(value)
         else:
-            # A double scalar also prevents weak-scalar casting to float32.
-            endpoint = np.float64(value)
-            if isinstance(value, int) and float(endpoint) != value:
+            endpoint = float(value)
+            if isinstance(value, int) and endpoint != value:
                 continue
         if endpoint not in endpoints:
             endpoints.append(endpoint)
@@ -62,8 +61,6 @@ def _midpoint_matcher(
     if dtype.kind in "iu":
         if not math.isfinite(lower) or not math.isfinite(upper):
             return lambda block: np.zeros(block.shape, dtype=bool)
-        # Fraction preserves both integer endpoints and fractional tolerances;
-        # only integer observations inside this closed interval can match.
         midpoint = (Fraction(lower) + Fraction(upper)) / 2
         radius = Fraction(tolerance.item() if isinstance(tolerance, np.generic) else tolerance)
         limits = np.iinfo(dtype.name)
@@ -75,7 +72,6 @@ def _midpoint_matcher(
             return lambda block: block == first
         return lambda block: (block >= first) & (block <= last)
 
-    # Add before halving to retain subnormal values; halve first only on overflow.
     total = lower + upper
     midpoint_value = (
         lower / 2 + upper / 2
@@ -241,8 +237,12 @@ def u3_poly_flag(
     """
     scores = u3_poly(x, scale_min=scale_min, scale_max=scale_max)
 
-    # Mirrors INDEX_REGISTRY["u3_poly"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["u3_poly"],
+    )
 
     return scores, flags
 
@@ -283,8 +283,12 @@ def midpoint_responding_flag(
     """
     scores = midpoint_responding(x, scale_min=scale_min, scale_max=scale_max, tolerance=tolerance)
 
-    # Mirrors INDEX_REGISTRY["midpoint"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["midpoint"],
+    )
 
     return scores, flags
 
@@ -327,7 +331,6 @@ def response_pattern(
         if bounds is not None
         else None
     )
-    # Four retained outputs leave less room for temporaries than a single reduction.
     for start, stop in row_slices(len(x_array), 3 * x_array.shape[1]):
         block = x_array[start:stop]
         means, deviations, counts = _row_mean_std_counts_block(block)

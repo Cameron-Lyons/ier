@@ -32,7 +32,6 @@ def test_summaries_match_numpy_and_preserve_input(dtype: type, missing: bool) ->
     data.flags.writeable = False
     original = data.copy()
     actual = calculate_summary_stats(data)
-    # Summary scalars accumulate single-precision observations in double precision.
     reference = data.astype(float)
     for name, reduction in (
         ("mean", np.nanmean),

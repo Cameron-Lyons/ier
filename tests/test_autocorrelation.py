@@ -158,7 +158,6 @@ def test_each_respondent_uses_only_lags_with_three_pairs() -> None:
 
     np.testing.assert_allclose(scores, expected, rtol=0, atol=1e-12)
     np.testing.assert_array_equal(lags, expected_lags)
-    # Six responses support lags 1-3; four support only lag 1; three support none.
     first = data[0, :6]
     manual = sum(abs(np.corrcoef(first[: 6 - k], first[k:])[0, 1]) for k in (1, 2, 3))
     assert scores[0] == pytest.approx(manual, abs=1e-12)
@@ -187,7 +186,6 @@ def test_identical_responses_correlate_perfectly_at_every_lag() -> None:
     np.testing.assert_array_equal(lags[:3], [1.0, 1.0, 1.0])
     assert np.isnan(scores[3])
 
-    # Twelve responses support lags 1-9; nine observed responses support 1-6.
     sums = autocorrelation(data, statistic="sum_abs", max_lag=None)
     np.testing.assert_array_equal(sums[:3], [9.0, 9.0, 6.0])
     np.testing.assert_array_equal(autocorrelation(data, min_lag=4, return_lags=True)[1][:3], 4.0)
@@ -199,12 +197,10 @@ def test_lags_with_a_constant_window_score_one() -> None:
     data = np.array([nearly_constant, [2.0] * 6 + [5.0] + [2.0] * 5])
     scores, lags = autocorrelation(data, return_lags=True)
     sums = autocorrelation(data, max_lag=None, statistic="sum_abs")
-    # Every first window of the first row repeats one value, so every lag scores 1.
     assert scores[0] == 1.0 and lags[0] == 1.0 and sums[0] == 9.0
     expected, expected_lags = _pearson_scores(data)
     np.testing.assert_allclose(scores, expected, rtol=0, atol=1e-12)
     np.testing.assert_array_equal(lags, expected_lags)
-    # In the second row, windows are constant from lag 6 (r[0:6]) on, so lags 6-9 score 1.
     per_lag = [autocorrelation(data[1:], min_lag=lag, max_lag=lag)[0] for lag in range(1, 10)]
     assert per_lag[5:] == [1.0] * 4 and max(per_lag[:5]) < 1.0
     assert sums[1] == pytest.approx(sum(per_lag), abs=1e-12)
@@ -255,7 +251,6 @@ def test_near_straight_liners_are_flagged_with_straight_liners() -> None:
 
     np.testing.assert_array_equal(scores[-4:], [1.0, 1.0, 1.0, 1.0])
     assert flags[-4:].all() and not flags[:-4].any()
-    # Thirty-four observed responses support lags 1-31; the others support 1-37.
     np.testing.assert_array_equal(sums[[-4, -3, -1]], [31.0, 37.0, 37.0])
     with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 40 * 3):
         np.testing.assert_array_equal(autocorrelation(data), scores)
@@ -275,7 +270,6 @@ def test_constant_windows_in_compacted_batches_match_the_oracle(na_rm: bool) -> 
     data[::4, 12:] = np.nan
     expected, expected_lags = _pearson_scores(data, None, 1, "sum_abs", na_rm)
 
-    # Four-row batches mostly lack a complete row, so most are compacted below 18 columns.
     with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 18 * 4):
         scores, lags = autocorrelation(
             data, max_lag=None, statistic="sum_abs", na_rm=na_rm, return_lags=True
@@ -419,7 +413,6 @@ def test_nearly_constant_windows_are_recomputed_from_their_own_responses(scale: 
     data[1] = 1e6 + rng.integers(0, 3, size=30) * 1e-6
     data[1, 5] += 1.0
 
-    # Power-of-two scaling is exact, so huge rows keep the same correlations.
     scores = autocorrelation(data * scale, max_lag=6)
 
     for row, score in zip(data, scores, strict=True):
@@ -468,7 +461,6 @@ def test_batches_with_different_observed_widths_agree_with_one_batch() -> None:
     np.testing.assert_array_equal(batched[1], expected[1])
     np.testing.assert_array_equal(batched_sums, expected_sums)
 
-    # A batch whose respondents all answered too few items has no usable lag.
     sparse = data.copy()
     sparse[7:14, 3:] = np.nan
     with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 16 * 7):
@@ -523,7 +515,6 @@ def test_noisy_repetitive_patterns_are_detected(statistic: AutocorrelationStatis
 
     focused = _auc(score(careless, 10), score(attentive, 10))
     assert focused >= 0.9
-    # Long lags pair few responses and dilute short cycles, hence the default of 10.
     assert focused > _auc(score(careless, None), score(attentive, None))
 
 
@@ -600,8 +591,6 @@ def test_registry_screen_and_composites_use_index_options() -> None:
     default = screen(data, indices=["autocorrelation"])
     np.testing.assert_array_equal(default["scores"]["autocorrelation"], autocorrelation(data))
 
-    # Complete straight-lining rows 0 and 3 would tie for the top score, and
-    # percentile flags exclude ties, so row 3 is left incomplete here.
     data[3, 0] = np.nan
     options = IndexOptions(
         autocorrelation_max_lag=None, autocorrelation_statistic="sum_abs", na_rm=False
@@ -662,7 +651,6 @@ def test_minimum_lag_reaches_screen_and_the_cli() -> None:
     np.testing.assert_array_equal(result["scores"]["autocorrelation"], expected)
     assert not np.array_equal(expected, autocorrelation(data, max_lag=6), equal_nan=True)
 
-    # A minimum above the maximum is a soft failure of this index alone.
     invalid = IndexOptions(autocorrelation_max_lag=2, autocorrelation_min_lag=3)
     failed = screen(data, indices=["autocorrelation", "irv"], options=invalid)
     assert "autocorrelation" in failed["errors"] and "irv" in failed["scores"]

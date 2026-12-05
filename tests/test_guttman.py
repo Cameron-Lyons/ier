@@ -66,7 +66,6 @@ def test_wide_scores_match_direct_definition(layout: str, na_rm: bool, normalize
     data = data[::-1, ::-1] if layout == "strided" else np.array(data, order=layout)
     original = data.copy()
     data.flags.writeable = False
-    # Item means use available responses for both missing-data policies.
     order = column_mean_order(data, ignore_nan=True)
     expected = _pair_counts(data[:, order]).astype(float)
     if normalize:
@@ -126,8 +125,6 @@ def _textbook_errors(data: np.ndarray) -> np.ndarray:
 
 @pytest.mark.parametrize("n_items", [2, 5, 9])
 def test_cumulative_patterns_score_zero_and_reversed_patterns_score_maximum(n_items: int) -> None:
-    # Row r endorses exactly the r easiest items. Three copies of each cumulative
-    # pattern plus one reversed copy give item j a total of 3J + 1 - 2j.
     cumulative = np.tri(n_items + 1, n_items, k=-1, dtype=np.int64)
     reversed_patterns = cumulative[:, ::-1]
     data = np.vstack([cumulative, cumulative, cumulative, reversed_patterns])
@@ -157,13 +154,11 @@ def test_scores_match_textbook_oracle_on_every_kernel(
     rng = np.random.default_rng(2026)
     data = rng.integers(1, 6, size=shape).astype(float) if categorical else rng.normal(size=shape)
     missing = rng.random(shape) < 0.1
-    # Mix complete even items with partially observed odd items.
     missing[:, ::2] = False
     data[missing] = np.nan
     with patch(f"ier.guttman.{kernel}", wraps=_KERNELS[kernel]) as counter:
         actual = guttman(data, na_rm=na_rm, normalize=False)
     assert counter.call_count > 0
-    # Raw counts depend only on available-response item means, never on na_rm.
     np.testing.assert_array_equal(actual, _textbook_errors(data))
 
 
@@ -187,11 +182,10 @@ def test_scores_are_invariant_to_column_order_when_item_means_differ(
 
 @pytest.mark.parametrize("na_rm", [False, True])
 def test_one_missing_response_leaves_item_order_and_other_scores_unchanged(na_rm: bool) -> None:
-    # Perfectly cumulative patterns; item 0 is the easiest item.
     patterns = [[1, 1, 1, 1, 0], [1, 1, 1, 0, 0], [1, 1, 0, 0, 0], [1, 0, 0, 0, 0]]
     complete = np.array((patterns + [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0]]) * 3, dtype=float)
     data = complete.copy()
-    data[5, 0] = np.nan  # a nonendorsing respondent skips the easiest item
+    data[5, 0] = np.nan
 
     raw = guttman(data, na_rm=na_rm, normalize=False)
 
@@ -237,8 +231,6 @@ def test_tied_item_means_follow_column_order_on_every_kernel(
     base = rng.integers(0, high, size=(n_rows, n_items)).astype(float)
     if missing:
         base[rng.random(base.shape) < 0.1] = np.nan
-    # Reversing respondents keeps each copied item's mean exactly but changes its
-    # responses, so every copied pair is a tie whose order changes the count.
     data = np.hstack([base, base[::-1]])
     if not missing:
         data = data.astype(np.int64)
@@ -280,7 +272,6 @@ def test_random_responders_score_higher_than_attentive_two_pl_responders(
     random_responders = (rng.random((100, n_items)) < 0.5).astype(float)
     data = np.vstack([attentive, random_responders])
     careless = np.arange(len(data)) >= len(attentive)
-    # Sparse missingness leaves a missing response in every item.
     data[rng.random(data.shape) < missing_rate] = np.nan
 
     assert _auc(guttman(data, na_rm=na_rm), careless) >= 0.90

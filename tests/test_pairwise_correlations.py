@@ -25,8 +25,6 @@ def _shared_row_oracle(x: np.ndarray, min_pairs: int = 3) -> np.ndarray:
             if not (finite_items[first] and finite_items[second]) or shared.sum() < min_pairs:
                 continue
             pair = np.array(x[shared][:, [first, second]], dtype=float)
-            # A sample shift and power-of-two scaling keep np.corrcoef exact enough
-            # for large offsets and extreme magnitudes; constant items stay zero.
             pair -= pair[0]
             magnitude = np.max(np.abs(pair), axis=0)
             pair = np.ldexp(pair, -np.frexp(magnitude)[1])
@@ -62,7 +60,7 @@ def _itemwise() -> np.ndarray:
     data[200:, 4] = np.nan
     data[::3, 6] = np.nan
     data[:, 8] = np.nan
-    data[5:, 7] = np.nan  # Five observed rows.
+    data[5:, 7] = np.nan
     return data
 
 
@@ -78,8 +76,8 @@ def _extreme_scales() -> np.ndarray:
     data = rng.normal(size=(300, 6)) + rng.normal(size=(300, 1))
     data[:, 0] *= 1e-300
     data[:, 1] *= 1e300
-    data[:, 2] *= 2.0**-1060  # Subnormal responses.
-    data[:, 3] = 1e300  # Constant at the edge of the finite range.
+    data[:, 2] *= 2.0**-1060
+    data[:, 3] = 1e300
     data[rng.random(data.shape) < 0.05] = np.nan
     return data
 
@@ -87,7 +85,7 @@ def _extreme_scales() -> np.ndarray:
 def _constant_within_pairs() -> np.ndarray:
     rng = np.random.default_rng(19)
     data = rng.normal(size=(80, 5))
-    data[:40, 1] = 0.1  # Constant on the rows item 2 observes.
+    data[:40, 1] = 0.1
     data[40:, 2] = np.nan
     data[:, 3] = 0.3
     data[::2, 3] = np.nan
@@ -99,10 +97,10 @@ def _constant_within_pairs() -> np.ndarray:
 def _sparse_overlap() -> np.ndarray:
     rng = np.random.default_rng(23)
     data = np.full((30, 5), np.nan)
-    data[:3, 0] = rng.normal(size=3)  # Shares three rows with item 2.
+    data[:3, 0] = rng.normal(size=3)
     data[27:, 1] = rng.normal(size=3)
     data[:5, 2] = rng.normal(size=5)
-    data[[2, 28, 29], 3] = rng.normal(size=3)  # Shares two rows with item 1.
+    data[[2, 28, 29], 3] = rng.normal(size=3)
     data[:, 4] = rng.normal(size=30)
     data[[4, 9], 4] = np.inf
     data[7, 4] = np.nan
@@ -149,9 +147,9 @@ def test_too_few_shared_rows_and_infinite_items_are_undefined() -> None:
 
 def test_constant_pairs_and_diagonal_follow_complete_semantics() -> None:
     actual = _assert_matches_oracle(_constant_within_pairs())
-    assert np.isnan(actual[1, 2])  # Item 1 is constant where item 2 is observed.
+    assert np.isnan(actual[1, 2])
     assert np.isfinite(actual[1, 4])
-    assert np.isnan(actual[3]).all()  # Constant wherever it is observed.
+    assert np.isnan(actual[3]).all()
     np.testing.assert_allclose(np.diagonal(actual)[[0, 1, 2, 4]], 1.0, atol=1e-15)
 
 
@@ -162,14 +160,13 @@ def test_min_pairs_sets_the_shared_row_requirement(min_pairs: int) -> None:
     np.testing.assert_allclose(
         actual, _shared_row_oracle(data, min_pairs=min_pairs), atol=1e-13, equal_nan=True
     )
-    # Two shared rows correlate perfectly; only an explicit R-style minimum accepts them.
     assert bool(np.isclose(abs(actual[1, 3]), 1.0)) is (min_pairs == 2)
 
 
 @pytest.mark.parametrize("value", [1, 0, -3, 2.5, True, "3", None])
 def test_min_pairs_must_be_an_integer_of_at_least_two(value: object) -> None:
     with pytest.raises(ValueError, match="min_pairs must be an integer of at least 2"):
-        pairwise_column_correlations(_scattered(0.05), min_pairs=value)  # type: ignore[arg-type]
+        pairwise_column_correlations(_scattered(0.05), min_pairs=value)
 
 
 @pytest.mark.parametrize(
@@ -206,8 +203,6 @@ def test_unobserved_and_unusable_items_leave_no_columns() -> None:
 def test_shift_cancellation_is_repaired_from_shared_rows() -> None:
     rng = np.random.default_rng(29)
     data = rng.normal(size=(600, 4)) + rng.normal(size=(600, 1))
-    # Item 0's typical response is enormous, but the rows shared with item 1 are
-    # ordinary, so the shift cancels nearly all of that pair's moments.
     data[:500, 0] = 1e9 + rng.normal(size=500)
     data[:500, 1] = np.nan
     data[rng.random(data.shape) < 0.02] = np.nan
@@ -233,7 +228,7 @@ def test_outlying_first_responses_keep_full_precision() -> None:
     rng = np.random.default_rng(31)
     data = rng.normal(size=(5000, 6)) + rng.normal(size=(5000, 1))
     data[rng.random(data.shape) < 0.05] = np.nan
-    data[0] = 1e5  # Shifting by the first observation would cancel ~4 digits.
+    data[0] = 1e5
     _assert_matches_oracle(data, atol=2e-15 * 8)
 
 
@@ -251,9 +246,8 @@ def _unshared_extreme(outlier: float, *, symmetric: bool) -> np.ndarray:
         [latent + rng.normal(scale=0.5, size=200), latent + rng.normal(scale=0.5, size=200)]
     )
     if symmetric:
-        # Equally many shared 1s and 3s around the shift 2 sum to exactly zero.
         data[1:, 0] = np.resize([2.0, 1.0, 3.0], 199)
-    data[0] = [outlier, np.nan]  # The outlier sets item 0's scale but is never shared.
+    data[0] = [outlier, np.nan]
     return data
 
 
@@ -269,7 +263,6 @@ def test_unshared_extreme_responses_keep_shared_row_precision(
         "ier._column_statistics._shared_row_correlation", wraps=_shared_row_correlation
     ) as repair:
         actual = pairwise_column_correlations(data)
-    # Scaling by the outlier leaves the shared squares subnormal or zero.
     assert repair.call_count == 1
     np.testing.assert_allclose(actual[[0, 1], [1, 0]], expected, rtol=0.0, atol=1e-12)
     np.testing.assert_array_equal(actual, actual.T)
@@ -283,9 +276,9 @@ def test_unshared_outlying_shift_keeps_full_precision(offset: float) -> None:
         [latent + rng.normal(scale=0.3, size=4000), latent + rng.normal(scale=0.3, size=4000)]
     )
     data = np.round(data, 3)
-    block_rows = 10  # Rows per accumulation block for two items at the budget below.
+    block_rows = 10
     data[:block_rows, 0] = np.nan
-    data[0] = [offset, np.nan]  # Item 0's only first-block response becomes its shift.
+    data[0] = [offset, np.nan]
     first, second = data[~np.isnan(data).any(axis=1)].astype(np.longdouble).T
     first -= first.mean()
     second -= second.mean()
@@ -305,7 +298,7 @@ def _skip_logic() -> np.ndarray:
 
 def _with_constant_item() -> np.ndarray:
     data = _likert(400, 8, seed=61)
-    data[:, 2] = 5.0  # Exactly zero shifted moments are checked, not recomputed.
+    data[:, 2] = 5.0
     data[np.random.default_rng(67).random(data.shape) < 0.05] = np.nan
     return data
 
@@ -361,7 +354,7 @@ def test_peak_workspace_stays_near_four_item_by_item_accumulators(all_usable: bo
     data = rng.normal(size=(3000, 200)) + rng.normal(size=(3000, 1))
     data[rng.random(data.shape) < 0.05] = np.nan
     if not all_usable:
-        data[2:, 0] = np.nan  # Too few responses, so the result is assembled separately.
+        data[2:, 0] = np.nan
     matrix_bytes = data.shape[1] ** 2 * 8
     with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 4096):
         tracemalloc.start()
@@ -371,10 +364,7 @@ def test_peak_workspace_stays_near_four_item_by_item_accumulators(all_usable: bo
         finally:
             tracemalloc.stop()
     assert bool(np.isnan(actual[0, 1])) is not all_usable
-    # Four accumulators, Boolean pair masks, and bounded blocks; finishing the
-    # moments out of place previously held about ten such matrices at once.
     assert peak < 5 * matrix_bytes
-    # Sliced cross-product updates agree with one product per block.
     np.testing.assert_allclose(
         actual, pairwise_column_correlations(data), rtol=0.0, atol=1e-14, equal_nan=True
     )

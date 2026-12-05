@@ -184,7 +184,6 @@ def test_precomputed_summary_preserves_sparse_calibration_policy(method: str) ->
         {"irv": [0.1, np.nan, np.nan], "longstring": [1.0, 3.0, 5.0]},
         method=cast("Any", method),
     )
-    # The existing single-observation policy retains its raw score and availability.
     np.testing.assert_array_equal(result["valid_index_counts"], [2, 1, 1])
     first = {
         "mean": (-0.1 - np.sqrt(1.5)) / 2,
@@ -252,7 +251,6 @@ def test_dropping_unsupported_indices_filters_failure_provenance(
 
     with pytest.raises(ValueError, match="invalid index 'u3_poly'"):
         composite_scores(scores, errors=errors)
-    # The retained composite failure still counts as selected for weights and completeness.
     summary = composite_scores_summary(
         scores, errors=errors, weights={"mahad": 2.0}, min_valid_indices=minimum, unsupported="drop"
     )

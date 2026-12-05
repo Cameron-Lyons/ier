@@ -13,7 +13,7 @@ References:
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._pair_statistics import (
     paired_mean_absolute_difference,
     validate_item_pairs,
@@ -176,6 +176,11 @@ def mad_flag(
         scale_min=scale_min,
     )
 
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["mad"],
+    )
 
     return scores, flags

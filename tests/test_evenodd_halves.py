@@ -42,7 +42,6 @@ def _careless_evenodd(data: np.ndarray, factors: list[int]) -> tuple[np.ndarray,
         start = 0
         for factor, size in enumerate(factors):
             items = row[start : start + size]
-            # R positions are 1-based: column 1 holds even positions, column 2 odd ones.
             for column, positions in enumerate((items[1::2], items[0::2])):
                 observed = positions[~np.isnan(positions)]
                 if len(observed):
@@ -110,8 +109,6 @@ def test_halves_match_careless_reference(
 ) -> None:
     rng = np.random.default_rng(sum(factors))
     responses = rng.integers(1, 8, size=(300, sum(factors)))
-    # Straight-lined odd positions repeat one decimal response within every factor, so
-    # their exact half means do not vary even where rounded sums would.
     responses[:60, ::2] = rng.integers(1, 8, size=(60, 1))
     data = {
         "integers": responses.astype(float),
@@ -157,8 +154,6 @@ def test_two_available_factors_correlate_by_direction() -> None:
 
 
 def test_constant_decimal_half_means_are_unavailable() -> None:
-    # Every factor's odd positions hold one decimal response, so careless's odd half
-    # means do not vary; rounded sums once made 0.7 * 3 / 3 differ from 0.7 by an ulp.
     rows = np.array(
         [
             [0.7, 0.2, 0.7, 0.4, 0.7, 0.7, 0.9, 0.7, 0.5],
@@ -173,14 +168,12 @@ def test_constant_decimal_half_means_are_unavailable() -> None:
     np.testing.assert_array_equal(available, [3, 3, 3])
     expected, _ = _careless_evenodd(rows, [5, 2, 2])
     assert np.isnan(expected).all()
-    # Reordered or rescaled, the profiles keep identical half means.
     assert np.isnan(evenodd(rows[:, [4, 1, 2, 3, 0, 5, 6, 7, 8]], [5, 2, 2], method="halves")).all()
     assert np.isnan(evenodd(rows * 1e300, [5, 2, 2], method="halves")).all()
 
 
 @pytest.mark.parametrize("value", [3, 0.1, 1.1, 1e-300, 1e300])
 def test_straightliners_are_unavailable(value: float) -> None:
-    # Correctly rounded half means of a constant profile are identical.
     data = np.full((4, 15), float(value))
     data[1, ::4] = np.nan
     data[3] = np.nan
@@ -261,7 +254,7 @@ def test_halves_validation() -> None:
     with pytest.raises(ValueError, match="at least two factors"):
         evenodd([[1, 2, 3, 4]], [4], method="halves")
     with pytest.raises(ValueError, match="method must be"):
-        evenodd([[1, 2, 3, 4]], [2, 2], method="pairs")  # type: ignore[call-overload]
+        evenodd([[1, 2, 3, 4]], [2, 2], method="pairs")
     with pytest.raises(ValueError, match="must equal number of columns"):
         evenodd([[1, 2, 3, 4]], [2, 3], method="halves")
     with pytest.raises(ValueError, match="positive integers"):

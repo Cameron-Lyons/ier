@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 _ROOT = Path(__file__).resolve().parents[1]
-# Two reverse-worded items in each of three six-item scales.
 _REVERSED = [1, 4, 7, 10, 13, 16]
 _KEYED = [name for name, spec in INDEX_REGISTRY.items() if spec.keyed_input]
 _OPTIONS = IndexOptions(
@@ -73,7 +72,6 @@ def _manual_scores(
     raw_result = screen(presented, indices=raw, options=options, min_flags=1)
     scores = {**keyed_result["scores"], **raw_result["scores"]}
     errors = {**keyed_result["errors"], **raw_result["errors"]}
-    # Restore selection order, which also fixes the order composites reduce in.
     ordered = {name: scores[name] for name in indices if name in scores}
     return ordered, {name: errors[name] for name in indices if name in errors}
 
@@ -98,7 +96,6 @@ def test_screen_scores_keyed_indices_on_recoded_items_and_others_as_presented(
 
     unkeyed = screen(presented, indices=indices, options=_OPTIONS, min_flags=1)
     for name in (name for name in _KEYED if name in result["scores"]):
-        # Recoding changes what every scored keyed index measures on this survey.
         assert not np.array_equal(
             result["scores"][name], unkeyed["scores"][name], equal_nan=True
         ), name
@@ -132,7 +129,6 @@ def test_composites_route_recoded_items_to_keyed_components(workers: int) -> Non
     assert details["indices_used"] == indices
     for name in indices:
         np.testing.assert_array_equal(details["indices"][name], expected_scores[name])
-    # The configured MAD pairs add mad to the best subset; only lz reads recoded items.
     best_subset = composite(presented, method="best_subset", options=options, workers=workers)
     subset_scores, _ = _manual_scores(presented, ["mad", "irv", "longstring", "lz"], _OPTIONS)
     np.testing.assert_array_equal(best_subset, composite_scores(subset_scores))
@@ -253,7 +249,6 @@ def test_person_fit_ncat_sets_the_scale_person_fit_items_are_reflected_on(
     np.testing.assert_array_equal(
         result["scores"]["u3poly_fit"], u3poly(declared, ncat=5, **bounds)
     )
-    # The other keyed indices keep scale_min and scale_max, inferred when omitted.
     observed = reverse_score(presented, [1, 4], bounds.get("scale_min"), bounds.get("scale_max"))
     expected = screen(observed, indices=["guttman", "lz"])["scores"]
     for name in ["guttman", "lz"]:
@@ -376,8 +371,8 @@ _INVALID_KEYING = [
     (IndexOptions(reverse_keyed_items=[18]), "item index 18 out of bounds"),
     (IndexOptions(reverse_keyed_items=[1, 1]), "items cannot contain duplicates"),
     (IndexOptions(reverse_keyed_items=[]), "items cannot be empty"),
-    (IndexOptions(reverse_keyed_items=[1.5]), "must contain integer column indices"),  # type: ignore[list-item]
-    (IndexOptions(reverse_keyed_items=4), "not iterable"),  # type: ignore[arg-type]
+    (IndexOptions(reverse_keyed_items=[1.5]), "must contain integer column indices"),
+    (IndexOptions(reverse_keyed_items=4), "not iterable"),
     (
         IndexOptions(scale_min=1, scale_max=4, reverse_keyed_items=[1]),
         "within scale_min and scale_max",

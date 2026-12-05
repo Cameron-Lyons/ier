@@ -34,7 +34,6 @@ def test_reused_screen_cutoffs_coverage_and_provenance(
     saved_scores: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], output_format: str
 ) -> None:
     destination = tmp_path / f"result.{output_format}"
-    # Zero IRV flags low; a long run flags high. C has one signal but lacks coverage.
     argv = [
         "screen-scores",
         str(saved_scores),

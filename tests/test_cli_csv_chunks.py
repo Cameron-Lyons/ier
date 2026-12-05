@@ -47,9 +47,6 @@ _NON_FINITE = {1022: np.nan, 1023: np.inf, 1024: -np.inf, 1025: np.nan}
 _QUOTED_LABELS = ("plain", "comma,separated", 'say "hi"', "line\nbreak", "  padded  ")
 
 
-# Reference implementations: the per-cell serializers the chunked writers replace.
-
-
 def _reference_csv_number(value: float) -> float | None:
     return float(value) if np.isfinite(value) else None
 
@@ -371,8 +368,6 @@ def _render_flags(writer: str, output: str, flags: np.ndarray) -> str:
 @pytest.mark.parametrize("writer", ["screen", "composite", "response_time"])
 @pytest.mark.parametrize("output", ["csv", "json", "text"])
 def test_writers_read_any_nonzero_bool_byte_as_true(writer: str, output: str) -> None:
-    # NumPy bool storage only promises zero or nonzero; views and foreign NPZ
-    # members can store True as any byte from 1 to 255.
     stored = np.array([2, 0], np.uint8).view(bool)
     assert stored.tolist() == [True, False]
 
@@ -531,11 +526,8 @@ def test_whole_row_parsing_matches_per_cell_parsing(
 @pytest.mark.parametrize(
     ("contents", "missing_values", "expected_calls"),
     [
-        # Only the cells from a row's blank cell onward need per-cell rules.
         ("1,2,3\n4,,6\n 7,8 ,9\n", None, 2),
-        # Rows resume per-cell at a blank or a text token; numeric rows stay whole.
         ("1,2,3\n4,,6\n7,NA,9\n 10,11 ,12\n", ["NA"], 4),
-        # A numeric token must match exactly, so every row uses per-cell rules.
         ("1,2,3\n4,,6\n7,-99,9\n 10,11 ,12\n", ["-99"], 12),
     ],
 )
@@ -584,15 +576,12 @@ def test_rows_with_missing_cells_convert_each_numeric_cell_once(
     monkeypatch.setattr("ier._cli_input.float", recording_float, raising=False)
     matrix, _ = _load_input(source, ",", header_mode="absent", missing_values=missing_values)
 
-    # The whole-row attempt keeps its converted prefix, so no cell is parsed twice.
-    # Setup tries each missing-value token once; each row then rejects one cell.
     assert converted == [cell for row in rows for cell in row if cell != token]
     assert rejected == [*(missing_values or []), token, token, token]
     expected = _per_cell_matrix(rows, None, tuple(missing_values or ()))
     assert np.array_equal(matrix, expected, equal_nan=True)
 
 
-# Header (None for headerless input), loader options, and selected item positions.
 _POSITION_LAYOUTS: dict[str, tuple[list[str] | None, dict[str, Any], list[int]]] = {
     "headerless": (None, {"header_mode": "absent"}, [0, 1, 2, 3, 4]),
     "detected-header": (["q1", "q2", "q3", "q4", "q5"], {}, [0, 1, 2, 3, 4]),
@@ -680,7 +669,6 @@ def test_parse_errors_locate_every_selected_position(
     target = columns[index]
     rows[1][target] = "x"
     if preceding is not None and index:
-        # A missing cell earlier in the row moves the rest onto per-cell rules.
         rows[1][columns[index // 2]] = preceding
     source = tmp_path / "responses.csv"
     _write_rows(source, ([header] if header is not None else []) + rows)

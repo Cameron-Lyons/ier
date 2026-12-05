@@ -344,7 +344,7 @@ class TestCliNpz(unittest.TestCase):
             save_calls += 1
             if save_calls == 2:
                 raise OSError("simulated write failure")
-            original_save(*args, **kwargs)  # type: ignore[arg-type]
+            original_save(*args, **kwargs)
 
         with (
             patch("ier.archive.np.save", side_effect=interrupt_second_member),

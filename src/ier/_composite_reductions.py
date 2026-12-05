@@ -76,7 +76,6 @@ def _prepare_scores(
         observed.fill(0.0)
         bound = 0.0
     elif not math.isfinite(lower) or not math.isfinite(upper):
-        # Mixed finite/infinite observations cannot supply a finite calibration.
         calibration = _Calibration(0, 0.0, math.nan, 1.0)
         prepared = observed if complete else np.empty(len(scores))
         prepared.fill(np.nan)
@@ -105,7 +104,6 @@ def _prepare_scores(
         prepared = np.full(len(scores), np.nan)
         prepared[available] = observed
     if not math.isfinite(bound):
-        # Scorers can return an unrepresentable magnitude; calibration may omit it.
         available = _score_availability(prepared)
     return prepared, calibration, bound, available
 
@@ -181,7 +179,6 @@ def _range_error(method: str, row: int, *, infinite_score: bool = False) -> Valu
 
 
 def _check_infinite_result(result: np.ndarray, method: Literal["sum", "max"]) -> None:
-    # Ordinary results need only scalar extrema, without a full temporary mask.
     if math.isinf(float(np.fmin.reduce(result))) or math.isinf(float(np.fmax.reduce(result))):
         row = int(np.flatnonzero(np.isinf(result))[0])
         raise _range_error(method, row, infinite_score=True)
@@ -278,7 +275,6 @@ def _scaled_linear_block(
         )
     )
     if len(components) == 2 and components[0].weight == components[1].weight:
-        # Equal and opposite contributions cancel exactly, including decimal weights.
         opposite = components[0].values(selection) == -components[1].values(selection)
         exact_zero = nonempty & opposite
         result[exact_zero] = 0.0
@@ -482,7 +478,6 @@ def combine_mean_scores(
                     counts += 1 if available is None else available
             except FloatingPointError:
                 failed = True
-    # Release the last batch before allocating the repair workspace.
     values = weighted = available = None
 
     if failed:
@@ -630,7 +625,6 @@ def combine_sum_max_scores(
                         presence = available.copy()
             except FloatingPointError:
                 failed = True
-    # Release the last batch before allocating the repair workspace.
     values = weighted = available = None
 
     if failed:

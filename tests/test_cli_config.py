@@ -247,7 +247,6 @@ na_rm = false
 
     assert args.percentile == 95.0
     assert args.min_flags == 3
-    # A repeatable option on the command line replaces the configured list.
     assert args.threshold == ["longstring=8"]
     assert args.missing_values == ["NA"]
     assert args.na_rm is True
@@ -329,7 +328,6 @@ format = "json"
     reflagged = _json_output(["response-time-scores", str(timing), "--config", str(config)])
 
     assert screened["indices_used"] == ["irv"]
-    # Low IRV is suspicious, so the fixed cutoff flags the low tail inclusively.
     assert screened["flags"]["irv"] == [True, True, False]
     assert combined["weights"] == {"irv": 2.0}
     assert combined["indices_used"] == ["irv", "longstring"]
@@ -495,7 +493,6 @@ def test_keys_that_set_one_option_twice_are_rejected(
 
 
 def test_exact_and_comma_separated_item_columns_combine(survey: Path, tmp_path: Path) -> None:
-    # --item-columns and --item-column are distinct options that share one list.
     config = _config(tmp_path, '[screen]\nitem_columns = "q1,q2"\nitem_column = ["q3"]\n')
 
     args = _parsed(["screen", str(survey), "--config", str(config)])
@@ -593,7 +590,6 @@ def test_values_the_cli_parses_itself_fail_with_file_context_before_reading_data
     tmp_path: Path, command: str, entry: str, detail: str
 ) -> None:
     config = _config(tmp_path, f"[{command}]\n{entry}\n")
-    # The data file does not exist, so a load attempt would report it instead.
     absent = tmp_path / "absent"
 
     errors = _failure([command, str(absent), "--config", str(config)])

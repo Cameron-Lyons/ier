@@ -74,7 +74,6 @@ def _select_composite_indices(
     """Resolve and validate the indices one raw-matrix composite scores."""
     if method == "best_subset":
         if indices is not None:
-            # Level 4 attributes the warning to the caller of the public entry point.
             warnings.warn(
                 "indices is ignored when method='best_subset'; this will raise in a future release",
                 DeprecationWarning,
@@ -87,11 +86,9 @@ def _select_composite_indices(
     elif indices is None:
         indices = default_composite_indices()
     validate_index_names(indices, composite_index_names())
-    # Accept array-like selections (NumPy arrays, pandas Index) as screen() does.
     selected = [str(name) for name in indices]
     if len(selected) == 0:
         raise ValueError("indices must name at least one registered index")
-    # Tuple membership keeps unhashable values on the documented ValueError path.
     if method not in ("mean", "sum", "max", "best_subset"):
         raise ValueError("method must be 'mean', 'sum', 'max', or 'best_subset'")
     return selected
@@ -167,7 +164,6 @@ def _reduce_prepared(
         errors,
         "mean" if method == "best_subset" else method,
         standardize,
-        # Unweighted requests keep the faster equal-weight reductions.
         weights if weighted else None,
         min_valid_indices=min_valid_indices,
         valid_counts_out=counts,
@@ -307,7 +303,6 @@ def _precomputed_run(
         raise ValueError("unsupported must be 'error' or 'drop'")
     validated_scores, n_respondents = validate_score_vectors(scores)
     allowed = composite_index_names()
-    # Dropping still rejects unknown names; it omits only registered screen-only indices.
     checked = None if unsupported == "drop" else allowed
     validate_index_names(list(validated_scores), checked)
     retained_errors = validate_index_errors(errors, list(validated_scores), checked)
@@ -595,7 +590,6 @@ def composite_flag(
     - Tuple of (composite_scores, flags) where flags is True for suspected
       careless responders.
     """
-    # Decision arguments fail before the matrix is converted or any index is scored.
     return_diagnostics = validate_boolean(return_diagnostics, name="return_diagnostics")
     threshold = validate_threshold(threshold)
     percentile = validate_percentile(percentile)

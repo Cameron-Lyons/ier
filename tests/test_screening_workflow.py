@@ -432,7 +432,7 @@ class TestScreen(unittest.TestCase):
                 screen(
                     self.data,
                     indices=["irv", "longstring"],
-                    min_valid_indices=value,  # type: ignore[arg-type]
+                    min_valid_indices=value,
                 )
 
     def test_parallel_screen_matches_sequential_results_and_order(self) -> None:

@@ -56,8 +56,6 @@ _ID_PREFIX = "site,"
 
 
 def _make_screen_result(n_respondents: int, n_indices: int) -> ScreenResult:
-    # NPZ archives validate registered names and recompute every decision, so
-    # build a consistent result that flags the top 5% in each suspicious tail.
     catalog = index_catalog()
     names = [name for name, metadata in catalog.items() if metadata["flag_mode"] == "percentile"]
     if n_indices > len(names):
@@ -124,7 +122,6 @@ def _write_composite_result(
     top: int = 10,
     respondent_ids: list[str] | None = None,
 ) -> None:
-    # Building the report validates it once, as the CLI does before any format.
     report = CompositeReport(
         scores,
         "mean",

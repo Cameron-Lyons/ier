@@ -214,8 +214,6 @@ def test_estimated_steep_models_match_independent_decimal_roots(
     ):
         theta = _estimate_theta(data, a, b, na_rm=na_rm)
         scores, flags = lz_flag(data, difficulty=b, discrimination=a, na_rm=na_rm, threshold=-1.5)
-    # Compare ability in model units so enormous slopes cannot hide a poor fit
-    # behind an absolute tolerance on tiny ability estimates.
     np.testing.assert_allclose(
         theta[:4] * scale, expected_theta[:4] * scale, rtol=3e-12, atol=3e-12
     )

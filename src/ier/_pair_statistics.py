@@ -92,7 +92,6 @@ def paired_mean_absolute_difference(
             if exact_reflection is None or (
                 exact_reflection.denominator == 1 and abs(exact_reflection.numerator) <= 2**53
             ):
-                # Ordinary categories and bounds fit signed arithmetic exactly.
                 left = np.asarray(left_values, dtype=np.int64)
                 right = np.asarray(right_values, dtype=np.int64)
                 if exact_reflection is None:
@@ -142,7 +141,6 @@ def paired_mean_absolute_difference(
         np.abs(left, out=left)
         block_scores = row_mean(left, ignore_nan=ignore_nan)
         if divisors is not None:
-            # Normalize before rounding exceptionally small pair means.
             subnormal = (block_scores >= 0) & (block_scores < np.finfo(float).tiny)
             if np.any(subnormal):
                 subnormal &= np.any(left > 0, axis=1)
@@ -182,7 +180,6 @@ def _subtract_reflected(
         and reflection == int(reflection)
         and _integral_reflection_is_exact(right, reflection)
     ):
-        # Small integral responses and reflection subtract exactly in float64.
         np.subtract(reflection, right, out=right)
         np.subtract(left, right, out=left)
         return None
@@ -213,7 +210,6 @@ def _subtract_reflected(
         left -= error
     if remainder:
         left -= remainder
-    # Exact row repair is needed only when the correction itself cancels.
     np.abs(error, out=error)
     error += abs(remainder)
     error *= 8 * np.finfo(float).eps
@@ -228,7 +224,6 @@ def _integral_reflection_is_exact(right: np.ndarray, reflection: float) -> bool:
     if maximum > 2**51 or minimum < -(2**51):
         return False
     if abs(reflection) <= 2**31 and not (maximum >= 2**31 or minimum < -(2**31)):
-        # The probe is used only for equality: invalid casts never enter arithmetic.
         with np.errstate(invalid="ignore"):
             return bool(np.all((right == right.astype(np.int32)) | np.isnan(right)))
     return bool(np.all((right == np.rint(right)) | np.isnan(right)))
@@ -311,7 +306,6 @@ def _rescaled_pair_difference(
             left += right
         elif math.isfinite(reflection):
             scaled_reflection = np.ldexp(reflection, -exponents)[:, None]
-            # Sum the two largest terms first so cancellation preserves the small term.
             left_magnitudes, right_magnitudes = np.abs(left), np.abs(right)
             sum_first = np.abs(scaled_reflection) <= np.minimum(left_magnitudes, right_magnitudes)
             right_larger = right_magnitudes > left_magnitudes

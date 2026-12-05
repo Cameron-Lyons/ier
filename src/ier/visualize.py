@@ -124,7 +124,6 @@ def plot_distributions(
         ax.set_xlabel("Score")
         ax.set_ylabel("Count")
         threshold = thresholds.get(name)
-        # Wholly unavailable scores have no distribution to compare a cutoff with.
         if threshold is not None and valid.size:
             spec = INDEX_REGISTRY.get(name)
             _draw_cutoff(
@@ -261,7 +260,6 @@ def plot_flagged_heatmap(
         row_details.insert(0, f"{block} per row")
     if row_details:
         row_label = f"{row_label} ({', '.join(row_details)})"
-    # NumPy's masked-array constructor lacks complete type annotations.
     masked_array = cast("Callable[..., np.ndarray]", np.ma.array)
     plotted_flags = masked_array(flag_matrix, mask=unavailable, copy=False)
 

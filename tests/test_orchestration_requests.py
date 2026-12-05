@@ -180,7 +180,6 @@ def test_composite_helpers_accept_array_like_selections(survey: np.ndarray, cont
     assert summary["indices_used"] == names
     assert all(type(name) is str for name in summary["indices_used"])
     assert list(summary["weights"]) == names
-    # screen() already accepted the same selection; both orchestrators now agree.
     assert screen(survey, indices=selection)["indices_used"] == names
 
 
@@ -304,7 +303,6 @@ def test_cli_best_subset_warns_once_and_ignores_indices(
 ) -> None:
     base = ["composite", str(response_csv), "--method", "best_subset", "--format", "json"]
     with warnings.catch_warnings():
-        # The CLI must not forward ignored indices into the library DeprecationWarning.
         warnings.simplefilter("error")
         assert main([*base, *components]) == 0
         plain = capsys.readouterr()

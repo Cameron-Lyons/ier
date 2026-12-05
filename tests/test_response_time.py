@@ -23,7 +23,7 @@ from ier.response_time import (
 )
 def test_component_count_requires_an_integer(components: object) -> None:
     with pytest.raises(ValueError, match="n_components.*integer.*at least 2"):
-        response_time_mixture([[1, 2], [3, 4]], n_components=components)  # type: ignore[arg-type]
+        response_time_mixture([[1, 2], [3, 4]], n_components=components)
 
 
 @pytest.mark.parametrize("components", [0, 1, -1])
@@ -123,7 +123,7 @@ class TestResponseTime(unittest.TestCase):
             with self.subTest(direction=direction), self.assertRaisesRegex(ValueError, "direction"):
                 response_time_score_flags(
                     [1.0, 2.0],
-                    direction=direction,  # type: ignore[arg-type]
+                    direction=direction,
                 )
         with self.assertRaisesRegex(ValueError, "percentile"):
             response_time_score_flags([1.0, 2.0], cutoff_percentile=101.0)

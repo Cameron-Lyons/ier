@@ -130,7 +130,6 @@ def main() -> None:
         print(f"median: median={seconds:.4f}s peak={peak:.1f} MiB")
         return
     if args.operation == "effort":
-        # Positive timings give every answered item a usable normative threshold.
         effort_operations: dict[str, Callable[[], np.ndarray]] = {
             "effort": lambda: response_time_effort(timings),
             "capped effort": lambda: response_time_effort(timings, max_threshold=0.5),

@@ -249,8 +249,6 @@ __all__ = [
     "u3poly_flag",
 ]
 
-# Archive I/O (zipfile and compression codecs) and distribution metadata load on
-# first use rather than with every `import ier`.
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
     "load_response_time_archive": ("ier.archive", "load_response_time_archive"),
     "load_score_archive": ("ier.archive", "load_score_archive"),
@@ -276,7 +274,6 @@ def _lazy_attribute(name: str) -> object:
         module_name, attribute = _LAZY_ATTRS[name]
         value = getattr(importlib.import_module(module_name), attribute)
     elif name in _LAZY_SUBMODULES:
-        # Eager archive exports previously bound `ier.archive` as a side effect.
         value = importlib.import_module(f"{__name__}.{name}")
     else:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

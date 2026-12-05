@@ -172,7 +172,6 @@ print(json.dumps({
 """
     observed = json.loads(_run_python("-c", probe))
 
-    # Listing the deferred submodule must not import it; access still does.
     assert observed == {"listed": True, "sorted": True, "imported": False, "resolves": True}
 
 

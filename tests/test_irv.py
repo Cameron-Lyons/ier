@@ -13,14 +13,14 @@ from ier import irv
 )
 def test_split_count_requires_a_positive_integer(value: object) -> None:
     with pytest.raises(ValueError, match="num_split.*positive integer"):
-        irv([[1, 2, 3, 4]], split=True, num_split=value)  # type: ignore[arg-type]
+        irv([[1, 2, 3, 4]], split=True, num_split=value)
 
 
 @pytest.mark.parametrize("value", [1.5, 1.0, True, np.bool_(True), np.nan, np.inf, "1", None])
 @pytest.mark.parametrize("split", [False, True])
 def test_split_points_require_integer_positions(value: object, split: bool) -> None:
     with pytest.raises(ValueError, match="split_points.*integer"):
-        irv([[1, 2, 3, 4]], split=split, split_points=[0, value, 4])  # type: ignore[list-item]
+        irv([[1, 2, 3, 4]], split=split, split_points=[0, value, 4])
 
 
 @pytest.mark.parametrize("count", [np.int32(3), np.uint64(3), np.int64(100)])
@@ -145,8 +145,6 @@ def test_split_irv_preserves_extreme_section_deviations(
     else:
         points = [0, 3, 6]
         options = {"num_split": sections}
-    # All nonconstant sections have entries +/- magnitude; compute their
-    # normalized population deviations before restoring the magnitude.
     expected = []
     for row in data:
         if np.isnan(row).any():

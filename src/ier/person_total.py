@@ -10,7 +10,7 @@ import numpy as np
 
 from ier._column_statistics import _exact_mean_profile, column_mean_profile
 from ier._correlation import row_correlations
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._validation import MatrixLike, validate_matrix_input
 
 _PERSON_TOTAL_BATCH_ELEMENTS = 262_144
@@ -107,8 +107,12 @@ def person_total_flag(
     """
     scores = person_total(x, na_rm=na_rm)
 
-    # Mirrors INDEX_REGISTRY["person_total"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["person_total"],
+    )
 
     return scores, flags
 
@@ -140,7 +144,6 @@ def _repair_pairwise_profiles(
     candidates &= np.count_nonzero(paired, axis=1) >= 2
     if not np.any(candidates):
         return
-    # Constant or nonfinite observed responses cannot supply a Pearson score.
     lower = np.min(block, axis=1, where=paired, initial=np.inf)
     upper = np.max(block, axis=1, where=paired, initial=-np.inf)
     candidates &= np.isfinite(lower) & np.isfinite(upper) & (lower < upper)

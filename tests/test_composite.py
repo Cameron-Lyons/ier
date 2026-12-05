@@ -384,7 +384,6 @@ class TestComposite(unittest.TestCase):
 
     @patch("ier.composite.score_registered_indices")
     def test_completeness_propagates_and_summary_reports_counts(self, score_mock: Any) -> None:
-        # Raw IRV scores are low-is-suspicious; composites reverse them.
         score_mock.side_effect = lambda *_args, **_kwargs: (
             {
                 "irv": np.array([-1.0, np.nan, -3.0, np.nan]),

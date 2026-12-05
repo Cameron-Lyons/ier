@@ -315,7 +315,7 @@ def test_cli_reaches_split_irv(
 ) -> None:
     source, data = _write_responses(tmp_path)
     scores = _json_scores(["screen", str(source), "--indices", "irv", *split])
-    expected = irv(data, split=True, **expected_kwargs)  # type: ignore[arg-type]
+    expected = irv(data, split=True, **expected_kwargs)
     np.testing.assert_allclose(scores["irv"], expected, rtol=0, atol=1e-15)
     assert scores["irv"] != irv(data).tolist()
 
@@ -346,7 +346,6 @@ def test_cli_rejects_out_of_range_integer_options(
 
 @pytest.mark.parametrize("command", ["screen", "composite"])
 def test_every_index_option_help_shows_its_default(command: str) -> None:
-    # Includes --missing-applicable-mask, whose file becomes IndexOptions' mask.
     actions = [action for action in _subparsers()[command]._actions if action.dest in _FIELD_NAMES]
     assert {action.dest for action in actions} == set(_FIELD_NAMES)
     hidden = [
@@ -377,7 +376,6 @@ def test_screen_help_renders_none_defaults_for_optional_lists(
 )
 @pytest.mark.parametrize("value", ["", ",", " , "])
 def test_explicitly_empty_scorer_lists_are_rejected(option: str, noun: str, value: str) -> None:
-    # An empty value must not silently fall back to unsplit IRV or legacy reliability.
     args = _build_parser().parse_args(["screen", "responses.csv", option, value])
     with pytest.raises(ValueError, match=f"^{option} must include at least one {noun}$"):
         _options_from_args(args)
@@ -462,6 +460,6 @@ def test_documented_leading_minus_spellings_score_attention_checks(
         ["screen", str(source), "--indices", "infrequency", "--infrequency-item-indices", "0,2"]
         + arguments
     )
-    expected = infrequency(data, [0, 2], **kwargs)  # type: ignore[arg-type]
+    expected = infrequency(data, [0, 2], **kwargs)
     assert scores["infrequency"] == expected.tolist()
     assert 0 < sum(expected) < 2 * len(data)
