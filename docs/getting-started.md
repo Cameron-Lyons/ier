@@ -1,4 +1,4 @@
-# Getting Started
+# Getting started
 
 ## Installation
 
@@ -294,8 +294,8 @@ requested index and failure order but may use more temporary memory, so benchmar
 representative data before choosing a worker count.
 
 Final screening flag counts and composite reductions use respondent-sized
-workspaces rather than another respondent-by-index matrix, keeping post-scoring
-memory bounded as the number of selected indices grows.
+workspaces rather than another respondent-by-index matrix, so post-scoring
+memory stays bounded as the number of selected indices grows.
 
 Reuse the returned score vectors when comparing alternative decision rules:
 

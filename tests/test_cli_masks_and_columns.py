@@ -39,7 +39,6 @@ def _survey_fixture(root: Path) -> tuple[Path, np.ndarray]:
                 ["d", "", "", "", "unselected text"],
             ]
         )
-    # Columns deliberately match the requested q2, q1, Question order.
     mask = np.array([[False, True, False], [True, False, True], [True, True, False], [False] * 3])
     return source, mask
 
@@ -181,7 +180,6 @@ def test_exact_and_shorthand_columns_preserve_interleaved_order(
     result = json.loads(stdout.getvalue())
     assert result["respondent_ids"] == ["a", "b"]
     if command == "screen":
-        # Physical order has length-two runs; the selected alternating order has none.
         assert result["scores"]["longstring"] == [1.0, 1.0]
     elif command == "composite":
         assert result["component_scores"]["longstring"] == [1.0, 1.0]
@@ -456,7 +454,6 @@ def test_survey_exports_score_items_selected_by_pattern_or_exclusion(
         exclude_columns=None if patterns else values,
     )
     assert identifiers == [f"R_{row:03d}" for row in range(12)]
-    # 'Q?' matches Q1..Q9 and 'Q1*' adds Q10; overlaps keep header order once.
     np.testing.assert_array_equal(matrix, items)
     if patterns == ["Q?", "Q1*"]:
         partial, _ = _load_input(source, None, "ResponseId", item_patterns=["Q?"])
@@ -495,7 +492,6 @@ def test_patterns_keep_header_order_and_combine_with_exclusions(tmp_path: Path) 
         source, None, "id", item_patterns=["a*", "b*", "?1"], exclude_columns=["b1"]
     )
     assert identifiers == ["x", "y"]
-    # Header order b2, a1, a2 regardless of pattern order or repeated matches.
     np.testing.assert_array_equal(matrix, [[1, 2, 4], [5, 6, 8]])
 
     matrix, identifiers = _load_input(
@@ -504,7 +500,6 @@ def test_patterns_keep_header_order_and_combine_with_exclusions(tmp_path: Path) 
     assert identifiers is None
     np.testing.assert_array_equal(matrix, [[4, 2], [8, 6]])
 
-    # Without another selection, exclusions keep every column but the identifier.
     matrix, identifiers = _load_input(source, None, "id", exclude_columns=["meta"])
     np.testing.assert_array_equal(matrix, [[1, 2, 3, 4], [5, 6, 7, 8]])
     matrix, _ = _load_input(source, None, exclude_columns=["meta", "id", " a2 "])
@@ -605,7 +600,7 @@ def test_invalid_pattern_and_exclusion_selections(
     source = tmp_path / "items.csv"
     source.write_text(contents, encoding="utf-8")
     with pytest.raises(ValueError, match=re.escape(message)):
-        _load_input(source, None, **options)  # type: ignore[arg-type]
+        _load_input(source, None, **options)
 
 
 @pytest.mark.parametrize("option", ["--item-pattern", "--exclude-column"])

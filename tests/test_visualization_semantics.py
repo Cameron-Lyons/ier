@@ -302,7 +302,6 @@ def test_flag_count_order_moves_flagged_respondents_to_the_top() -> None:
     rows = plot_flagged_heatmap(result, order="flag_count", max_rows=None)
     data, mask = _plotted_cells(rows)
     assert rows.axes[0].get_ylabel() == "Respondent (sorted by flag count)"
-    # Respondent 2500 has two flags; 17, 3000, and 4999 keep input order.
     np.testing.assert_array_equal(
         data[:4], [[True, True], [True, False], [False, True], [True, False]]
     )
@@ -317,14 +316,14 @@ def test_flag_count_order_moves_flagged_respondents_to_the_top() -> None:
 def test_heatmap_rejects_invalid_row_limits(max_rows: object) -> None:
     result = screen_scores({"irv": [0.1, 0.9]})
     with pytest.raises(ValueError, match="max_rows must be a positive integer or None"):
-        plot_flagged_heatmap(result, max_rows=max_rows)  # type: ignore[arg-type]
+        plot_flagged_heatmap(result, max_rows=max_rows)
 
 
 @pytest.mark.parametrize("order", ["descending", "", None, 1])
 def test_heatmap_rejects_unknown_orders(order: object) -> None:
     result = screen_scores({"irv": [0.1, 0.9]})
     with pytest.raises(ValueError, match="order must be 'input' or 'flag_count'"):
-        plot_flagged_heatmap(result, order=order)  # type: ignore[arg-type]
+        plot_flagged_heatmap(result, order=order)
 
 
 def _distribution_result() -> "ScreenResult":
@@ -447,7 +446,7 @@ def test_distribution_thresholds_can_be_hidden() -> None:
 @pytest.mark.parametrize("value", [1, None, "yes"])
 def test_distribution_threshold_option_must_be_boolean(value: object) -> None:
     with pytest.raises(ValueError, match="show_thresholds must be a boolean"):
-        plot_distributions(_distribution_result(), show_thresholds=value)  # type: ignore[arg-type]
+        plot_distributions(_distribution_result(), show_thresholds=value)
 
 
 def _legend_texts(axes: Any) -> list[str]:
@@ -585,7 +584,6 @@ def test_agreement_plot_spearman_uses_diverging_scale_without_presence_indices()
 
 
 def test_agreement_plot_spearman_cells_follow_suspiciousness_orientation() -> None:
-    # Low irv and high longstring scores rank the same respondents as suspicious.
     result = screen_scores(
         {"irv": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], "longstring": [10.0, 8.0, 6.0, 4.0, 2.0, 1.0]},
         thresholds={"irv": 0.3, "longstring": 7.0},
@@ -596,15 +594,15 @@ def test_agreement_plot_spearman_cells_follow_suspiciousness_orientation() -> No
     assert [text.get_text() for text in axes.texts] == ["1.00"] * 4
     np.testing.assert_allclose(image.to_rgba(image.get_array())[0, 1], image.cmap(1.0))
     with pytest.raises(TypeError, match="result"):
-        plot_index_agreement(result=result)  # type: ignore[call-arg]
+        plot_index_agreement(result=result)
 
 
 def test_agreement_plot_validates_inputs_and_handles_empty_results() -> None:
     result = _agreement_result()
     with pytest.raises(ValueError, match="annotate must be a boolean"):
-        plot_index_agreement(result, annotate=1)  # type: ignore[arg-type]
+        plot_index_agreement(result, annotate=1)
     with pytest.raises(ValueError, match="kind must be"):
-        plot_index_agreement(result, "pearson")  # type: ignore[arg-type]
+        plot_index_agreement(result, "pearson")
 
     empty = screen_scores({}, n_respondents=3, errors={"mad": "unconfigured"})
     figure = plot_index_agreement(empty)

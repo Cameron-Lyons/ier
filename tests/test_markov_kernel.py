@@ -77,7 +77,6 @@ def _exact_row_entropy(row: np.ndarray) -> float:
 def test_integer_slider_matches_previous_scorer(missing_rate: float, layout: str) -> None:
     rng = np.random.default_rng(100)
     data = rng.integers(0, 101, size=(300, 50)).astype(float)
-    # Repeated segments create states with several distinct successors.
     data[::4, 25:] = data[::4, :25]
     data[1::5, ::3] = 50.0
     data = np.array(_with_missing(data, rng, missing_rate), order=layout)
@@ -98,7 +97,6 @@ def test_large_integer_labels_remain_exact() -> None:
     labels = 2**60 + rng.integers(-500, 500, size=(120, 30), dtype=np.int64)
     labels[::2, 15:] = labels[::2, :15]
     labels[1::3, ::2] = 2**60
-    # Neighboring labels above 2**53 collapse if converted to floating point.
     labels[5, :] = 2**60 + np.arange(30) % 2
     scores = _assert_matches_reference(labels)
     assert scores[5] == 0.0
@@ -154,8 +152,6 @@ def test_long_row_matches_previous_scorer() -> None:
 
 @pytest.mark.parametrize("states", [100, 400])
 def test_long_sorted_rows_keep_pairwise_summation_accuracy(states: int) -> None:
-    # A masked reduction over sparse run ends adds one term at a time, which
-    # left 60,000-response rows about 2e-13 from the exact entropy.
     rng = np.random.default_rng(states)
     data = rng.integers(0, states, size=(3, 60_000)).astype(float)
     data[1, 10_000:40_000] = np.tile(np.arange(10.0), 3000)
@@ -178,12 +174,10 @@ def test_forced_sorted_kernel_matches_exact_entropy_on_long_rows() -> None:
 
 @pytest.mark.parametrize("run", [254, 255, 256, 257, 300])
 def test_multiplicities_cross_the_small_dtype_boundary(run: int) -> None:
-    # A distinct-valued row keeps the block above the dense state limit.
     data = np.vstack((np.arange(run + 2, dtype=float), np.full((2, run + 2), 5.0)))
     data[2, -1] = 6.0
     scores = _assert_matches_reference(data)
     assert scores[1] == 0.0
-    # One departure after a long run: (n log2 n - (n - 1) log2 (n - 1)) / n.
     n = run + 1
     np.testing.assert_allclose(
         scores[2], (n * np.log2(n) - (n - 1) * np.log2(n - 1)) / n, rtol=1e-14
@@ -231,12 +225,10 @@ def _uses_sorted_kernel(states: int, n_items: int) -> bool:
 @pytest.mark.parametrize(
     ("cells_per_step", "states", "n_items", "expected_sorted"),
     [
-        # 0.5 * 50 * log2(50) = 141.1 and 0.5 * 800 * log2(800) = 3857.7.
         (0.5, 11, 50, False),
         (0.5, 12, 50, True),
         (0.5, 62, 800, False),
         (0.5, 63, 800, True),
-        # 1.5 * 50 * log2(50) = 423.3 and 1.5 * 200 * log2(200) = 2293.2.
         (1.5, 20, 50, False),
         (1.5, 21, 50, True),
         (1.5, 47, 200, False),
@@ -260,8 +252,6 @@ def test_dispatch_compares_state_square_with_sort_steps(
         (21, 50, True, True),
         (64, 50, True, True),
         (29, 200, False, True),
-        # The previous rule sorted these long rows, up to 2x slower than dense
-        # tables with NumPy 1.26 and no faster with NumPy 2.
         (45, 500, False, False),
         (64, 1000, False, False),
         (65, 10_000, True, True),

@@ -173,8 +173,6 @@ def _ranked_rows(
             block = scores[start : start + _TEXT_RANK_BATCH_SIZE]
             available = np.isfinite(block)
             if cutoff is not None:
-                # Later rows tied with a full preview cannot outrank its earlier
-                # respondents. Retain only rows that improve the current cutoff.
                 available &= block > cutoff if direction == "high" else block < cutoff
             rows = np.flatnonzero(available) + start
             if not len(rows):
@@ -189,7 +187,6 @@ def _ranked_rows(
             cutoff = np.partition(values, position)[position : position + 1].copy()
             keep = values > cutoff if direction == "high" else values < cutoff
             ties = np.flatnonzero(values == cutoff)
-            # Candidates stay in input order, including ties at the cutoff.
             keep[ties[: limit - np.count_nonzero(keep)]] = True
             candidates = candidates[keep]
 
@@ -197,12 +194,9 @@ def _ranked_rows(
     order = np.argsort(values)
     if direction == "high":
         order = order[::-1]
-    # Only ties within the preview or at its boundary affect returned row order.
     preview = values[order[: limit + 1]]
     if np.any(preview[1:] == preview[:-1]):
         if direction == "high":
-            # Reversing a stable sort's input and result preserves input-order
-            # ties in descending ranks without negating unsigned or extreme scores.
             order = np.argsort(values[::-1], kind="stable")[::-1][:limit]
             result: np.ndarray = candidates[::-1][order]
             return result
@@ -435,7 +429,6 @@ def _write_screen_csv(
     labels = _respondent_label_values(n, respondent_ids)
     writer = csv.writer(handle)
     writer.writerow(fieldnames)
-    # Convert bounded column chunks at once rather than formatting cell by cell.
     for start in range(0, n, _CSV_CHUNK_SIZE):
         stop = min(start + _CSV_CHUNK_SIZE, n)
         columns: list[Sequence[object]] = [

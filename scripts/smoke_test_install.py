@@ -130,8 +130,6 @@ def _check_response_times(executable: str) -> None:
     expected_scores = [1.0, 2.0, 6.0, 2.0, np.nan]
     initial_flags = [True, True, False, True, False]
     percentile_flags = [True, False, False, False, False]
-    # The observed medians sort to [1, 2, 2, 6]. Their 50th percentile is 2,
-    # which excludes tied scores, unlike an inclusive fixed threshold of 2.
     expected_payload = {
         "n_respondents": 5,
         "metric": "median",
@@ -241,9 +239,6 @@ def _check_planned_omissions(executable: str) -> None:
                     [identifiers[3], "", "", "", "unselected metadata"],
                 ]
             )
-        # Masks match selected q2, q1, Question axes, rather than file column order.
-        # The first row has one observed applicable response, the second has two
-        # omissions, and the last row has no applicable responses at all.
         mask = np.array(
             [[False, True, False], [True, False, True], [True, True, False], [False] * 3]
         )

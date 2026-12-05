@@ -316,7 +316,7 @@ def screen(
 
     Default indices are NumPy-only and do not require SciPy. Response-time indices
     take timing matrices (not item responses) and are intentionally outside the
-    registry — call ``response_time*`` helpers directly.
+    registry. Call ``response_time*`` helpers directly.
 
     Parameters:
     - x: A matrix of data where rows are individuals and columns are item responses.

@@ -21,8 +21,6 @@ def test_trailing_nul_ids_cannot_produce_unreloadable_archive(tmp_path: Path, wr
     path = tmp_path / "result.npz"
     path.write_bytes(b"previous complete result")
     scores = np.asarray([0.1, 0.2])
-    # These are distinct Python identifiers but become duplicate strings if
-    # coerced to NumPy Unicode before validation.
     ids = ["case\0", "case"]
     with pytest.raises(ValueError, match="respondent IDs cannot end with a NUL"):
         if writer == "score":
@@ -129,8 +127,6 @@ def test_invalid_unicode_codepoints_have_contextual_archive_error(
                 "error_messages": np.asarray(["unavailable item pairs"]),
             }
         )
-    # NumPy's Unicode storage is UTF-32. This codepoint is outside the Unicode
-    # range and normally raises an uncaught SystemError during .item/.tolist.
     payload[member].reshape(-1).view(np.uint32)[0] = 0x110000
     np.savez(path, **payload)
     loader = load_response_time_archive if timing else load_score_archive

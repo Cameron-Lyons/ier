@@ -16,8 +16,6 @@ _STATES = ("success", "failure", "cancelled", "skipped")
 
 
 def test_every_combination_of_prerequisite_outcomes() -> None:
-    # Exercise all 1,024 combinations, including skipped and cancelled reusable
-    # workflows. Only the optional version comparison may be skipped.
     for states in product(_STATES, repeat=5):
         names = (*_REQUIRED, "version-check")
         results = {

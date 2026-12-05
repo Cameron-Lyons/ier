@@ -184,7 +184,6 @@ def test_timing_cli_archive_reused_in_place_after_original_input_removed(tmp_pat
     np.testing.assert_array_equal(result["flags"], [True, False, False])
     assert result["respondent_ids"] == ["fast", "steady", "slow"]
     assert result["threshold"] == 1.0
-    # A second conversion must retain the strict percentile tie decision.
     exported = subprocess.run(
         [
             sys.executable,

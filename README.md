@@ -3,7 +3,7 @@
 Python package for detecting **Insufficient Effort Responding (IER)** / careless
 responding in survey data.
 
-For a comprehensive methods review, see
+For a methods review, see
 [Curran (2016)](https://www.sciencedirect.com/science/article/abs/pii/S0022103115000931?via%3Dihub).
 
 ## Features
@@ -92,7 +92,7 @@ estimation, and response-time mixture scoring are implemented locally and do
 not require SciPy. The legacy `full` extra remains accepted as an empty
 compatibility alias.
 
-## Quick Start
+## Quick start
 
 ```python
 import numpy as np
@@ -179,7 +179,7 @@ print(pd.DataFrame(jaccard, index=names, columns=names).round(2))
 `composite()`. They are converted to float64 with missing values as `NaN`.
 Integer NumPy arrays are used without conversion. Masked cells of a
 `numpy.ma.MaskedArray` (for example `np.ma.masked_equal(data, -99)`) are missing
-responses: an array with masked cells is copied with them set to `NaN`. Complex,
+responses. An array with masked cells is copied with them set to `NaN`. Complex,
 datetime, timedelta, and non-numeric text matrices, including `pd.NaT` values,
 raise `ValueError`.
 
@@ -255,7 +255,7 @@ remove a named header column from scoring and preserve its unique, nonblank valu
 in text, JSON, CSV, and NPZ output. Use `--item-columns q1,q2,...` to select and order
 the numeric item matrix while ignoring unselected metadata columns; repeat the
 option to build the selection in groups. Use repeatable `--item-column NAME` for
-an exact header name containing a comma. Both forms can be mixed, retaining their
+an exact header name containing a comma. Both forms can be mixed and keep their
 command-line order. Survey exports with metadata columns such as `StartDate`,
 `Duration`, or `IPAddress` can instead select items with repeatable
 `--item-pattern GLOB` (case-sensitive shell-style patterns such as `'Q*'`; matches
@@ -335,7 +335,7 @@ and `consensus_eligible`; omitting the requirement preserves existing decisions.
 
 Use `screen(..., percentiles={"irv": 90, "longstring": 99})` or repeat CLI
 `--index-percentile INDEX=VALUE` to tune sample-relative sensitivity by signal.
-Values follow the global tail convention: high-direction indices resolve at
+Values follow the global tail convention. High-direction indices resolve at
 `p`, while low-direction indices resolve at `100-p`. Results report each actual
 numeric cutoff, its fixed/percentile/presence source, and the requested tail
 percentile so exported decisions remain reproducible.
@@ -348,7 +348,7 @@ Use `composite_scores(details["indices"], ...)` with the raw component mapping
 from `composite_summary()` to compare weights, mean/sum/max reductions,
 standardization, or completeness rules without recalculating any index. Direction
 correction remains automatic and inputs are not mutated.
-`composite_scores_summary()` additionally reports component availability and
+`composite_scores_summary()` also reports component availability and
 aggregate statistics using the same reduction pass.
 Both composite reuse APIs accept `errors=details["errors"]` to retain failed
 selections when validating weights and minimum coverage. Saved-score CLI commands
@@ -455,7 +455,7 @@ Compression can save
 substantial storage for repeated scores, flags, and identifiers, but costs extra
 CPU when writing and reading; uncompressed output remains the default. Both
 forms load and replay through the same APIs, with identical scores and decisions.
-Compressed output uses the fastest DEFLATE level by default; choose 1–9 with
+Compressed output uses the fastest DEFLATE level by default; choose 1 to 9 with
 `--compress-level` or `compression_level=` when smaller files matter more.
 
 `ier response-time` accepts a separate respondent-by-timing matrix and supports
@@ -538,7 +538,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT License — see [LICENSE](LICENSE).
+MIT License. See [LICENSE](LICENSE).
 
 ## Citation
 

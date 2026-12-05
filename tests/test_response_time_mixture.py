@@ -143,12 +143,10 @@ def test_large_finite_timings_retain_fast_group_and_availability(scale: float, o
 def test_nearly_constant_fit_preserves_translation_and_scale(offset: float) -> None:
     coefficients = np.array([1, 2, 3, 8, 9, 10], dtype=float)
     data = offset + coefficients * np.spacing(offset)
-    # Removing jitter isolates the affine invariance of the fitted distributions.
     rng = Mock(spec=np.random.Generator)
     rng.normal.return_value = np.zeros(2)
     expected = _em_gaussian_mixture(coefficients, 2, rng)
     if offset == 1.1:
-        # The absolute variance floor overwhelms sub-ulp-scale separation here.
         expected = np.full(6, 0.5)
     with patch("ier.response_time.np.random.default_rng", return_value=rng):
         result = response_time_mixture(data[:, None], log_transform=False)

@@ -59,10 +59,10 @@ def response_time(
     - times: A matrix of response times where rows are individuals and
              columns are items. Times should be in consistent units (e.g., seconds).
     - metric: Summary statistic to compute. Options:
-              "mean" - average response time per item
-              "median" - median response time per item
-              "sd" - standard deviation of response times
-              "min" - minimum response time
+              "mean": average response time per item
+              "median": median response time per item
+              "sd": standard deviation of response times
+              "min": minimum response time
 
     Returns:
     - A numpy array of response time statistics for each individual.
@@ -324,7 +324,6 @@ def response_time_effort(
         item_thresholds = np.minimum(item_thresholds, cap)
 
     eligible = np.isfinite(item_thresholds) & (item_thresholds > 0)
-    # No time is below negative infinity, so excluded items are never rapid.
     cutoffs = np.where(eligible, item_thresholds, -np.inf)
     n_eligible = int(np.count_nonzero(eligible))
     timed = times_array.dtype.kind == "f"
@@ -389,7 +388,6 @@ def response_time_effort_flag(
         normative_fraction=normative_fraction,
         max_threshold=max_threshold,
     )
-    # Comparisons with unavailable scores are false, so NaN is never flagged.
     flags: np.ndarray = scores < cutoff
     return scores, flags
 
@@ -426,7 +424,6 @@ def _item_thresholds(thresholds: ArrayLike, n_items: int) -> np.ndarray:
         values = values.reshape(1)
     infinite = np.isinf(values) if values.dtype.kind == "f" else None
     if infinite is not None and infinite.any():
-        # Validate the remaining thresholds, then restore the infinite ones.
         item_thresholds = validate_score_array(
             np.where(infinite, np.nan, values), name="thresholds"
         )
@@ -532,7 +529,6 @@ def _em_gaussian_mixture(
         lower, upper = float(np.min(data)), float(np.max(data))
         magnitude = max(abs(lower), abs(upper))
     if upper - lower < magnitude * math.sqrt(np.finfo(float).eps):
-        # Preserve small differences from a large common timing baseline.
         data = data - data[0]
     minimum_deviation = math.ldexp(_MIN_DEVIATION, -exponent)
     jitter = math.ldexp(0.01, -exponent)
@@ -547,7 +543,6 @@ def _em_gaussian_mixture(
 
     means += rng.normal(0, min(jitter, float(spread[0])), size=k)
 
-    # Component updates traverse columns; contiguous columns also speed row sums.
     resp = np.empty((n, k), order="F")
     scratch = np.empty(n)
     prev_ll = -np.inf
@@ -574,7 +569,6 @@ def _em_gaussian_mixture(
     _mixture_expectation(data, weights, means, deviations, resp, scratch)
 
     fast_component = int(np.argmin(np.where(weights > 0, means, np.inf)))
-    # Retain only the returned probabilities, not every component's workspace.
     result: np.ndarray = resp[:, fast_component].copy()
     return result
 
@@ -607,8 +601,6 @@ def _mixture_expectation(
     scratch: np.ndarray,
 ) -> float:
     """Fill responsibilities using standard deviations to preserve extreme scales."""
-    # Very narrow components can amplify an underflowed exponential into a
-    # meaningful density. Combine their exponent and normalization in log space.
     log_only = np.any(deviations < weights * (np.finfo(float).eps / math.sqrt(2.0 * math.pi)))
     if log_only:
         row_sums = np.zeros(len(data))
@@ -663,13 +655,10 @@ def _mixture_expectation(
     close_densities = np.count_nonzero(log_joint >= row_maximum[:, None] - 32.0, axis=1) > 1
     extreme |= (row_maximum < -1024.0) & close_densities
     if np.any(extreme):
-        # Huge or nearly tied log densities can lose their differences even
-        # before overflow. Resolve only those exceptional rows in high precision.
         for row in np.flatnonzero(extreme):
             log_joint[row], row_maximum[row] = _extreme_log_joint(
                 float(underflow_data[row]), weights, means, deviations
             )
-        # The helper already removes the common log density for extreme rows.
         log_joint[~extreme] -= row_maximum[~extreme, None]
     else:
         log_joint -= row_maximum[:, None]

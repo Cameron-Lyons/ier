@@ -75,7 +75,6 @@ def main() -> None:
         "composite": lambda: composite(data),
     }
     if args.items < 4:
-        # One usable autocorrelation lag needs at least four items.
         del operations["autocorrelation"]
     print(f"Python {platform.python_version()} / NumPy {np.__version__}")
     print(f"shape={data.shape} missing_rate={args.missing_rate} repeats={args.repeats}")

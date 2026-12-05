@@ -36,7 +36,7 @@ def calculate_summary_stats(
 
     Parameters:
     - values: Array of values (may contain NaN)
-    - suffix: Optional suffix for dictionary keys (e.g., "_score" -> "mean_score")
+    - suffix: Optional suffix for dictionary keys (for example, "_score" produces "mean_score")
 
     Returns:
     - Dictionary with mean, std, min, max, median statistics. Empty or entirely

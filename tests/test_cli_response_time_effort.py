@@ -25,9 +25,6 @@ from ier import (
 from ier.cli import _EFFORT_CUTOFF, _build_parser, main
 from ier.types import ResponseTimeMetric
 
-# NT10 thresholds mark six of the rushed respondent's answers and one of the
-# boundary respondent's answers rapid. Boundary effort is exactly 9/10, the
-# default cutoff, and the blank respondent answered nothing.
 _TIMINGS = (
     "participant,t1,t2,t3,t4,t5,t6,t7,t8,t9,t10\n"
     "steady,12,30,18,20,22,25,19,21,24,20\n"
@@ -146,7 +143,6 @@ def test_effort_scores_and_default_flags_in_every_format(
             "threshold: 0.9",
             "flagged: 1",
         ]
-        # Lowest effort ranks first, ties keep input order, and NaN is omitted.
         assert [line.split("\t")[0].strip() for line in text[6:]] == [
             "rushed",
             "boundary",
@@ -183,13 +179,10 @@ def test_effort_options_reach_the_python_api(
 @pytest.mark.parametrize(
     ("decision", "threshold", "flags"),
     [
-        # A fixed RTE cutoff is strict, so the 9/10 respondent is never flagged at 0.9.
         (["--threshold", "0.9"], 0.9, [False, True, False, False, False]),
         (["--threshold", "1"], 1.0, [False, True, False, True, False]),
         (["--threshold", "0"], 0.0, [False, False, False, False, False]),
-        # The median of the available scores is 0.95.
         (["--percentile", "50"], 0.95, [False, True, False, True, False]),
-        # Percentile cutoffs exclude ties, including the lowest available score.
         (["--percentile", "0"], 0.4, [False, False, False, False, False]),
     ],
 )
@@ -353,7 +346,6 @@ def test_effort_archive_round_trip_replays_new_cutoffs(tmp_path: Path, timings: 
     for payload in (preserved, fixed, tied, relative):
         assert payload["scores"] == _SCORES
 
-    # Reflagged effort archives keep the strict decision and load again.
     revised = tmp_path / "revised.npz"
     assert (
         main(
@@ -440,7 +432,6 @@ def _write_response_time_members(
 @pytest.mark.parametrize(
     ("scores", "threshold", "message"),
     [
-        # An item time saved as the cutoff, as on the CLI's --threshold check.
         ([0.5, 1.0], 10.0, "effort threshold must be an RTE proportion between 0 and 1"),
         ([0.5, 1.0], 1.5, "effort threshold must be an RTE proportion between 0 and 1"),
         ([0.5, 1.0], -0.1, "effort threshold must be an RTE proportion between 0 and 1"),
@@ -462,7 +453,6 @@ def test_effort_archive_values_outside_the_rte_range_are_rejected(
         save_response_time_archive(archive, scores, flags, threshold=threshold, metric="effort")
     assert not archive.exists()
 
-    # An archive written outside the saver fails to load or replay as well.
     _write_response_time_members(archive, "effort", scores, threshold)
     with pytest.raises(ValueError, match=message):
         load_response_time_archive(archive)
@@ -502,7 +492,6 @@ def test_rte_range_applies_only_to_effort_archives(tmp_path: Path, metric: str) 
     "metric", [name for name in get_args(ResponseTimeMetric) if name != "effort"]
 )
 def test_archives_from_previous_releases_load_unchanged(tmp_path: Path, metric: str) -> None:
-    # The exact member layout written before effort joined the metric values.
     direction = "high" if metric == "mixture" else "low"
     scores = np.array([0.2, 0.5, 0.8, np.nan])
     flags = scores >= 0.5 if direction == "high" else scores <= 0.5
@@ -526,7 +515,6 @@ def test_archives_from_previous_releases_load_unchanged(tmp_path: Path, metric: 
     assert loaded["schema_version"] == 1
     assert loaded["metric"] == metric
     assert loaded["flags"].tolist() == flags.tolist()
-    # Other metrics keep inclusive fixed cutoffs when reflagged.
     assert exported["flags"] == flags.tolist()
 
 
@@ -588,8 +576,6 @@ def test_command_line_effort_rule_displaces_configured_rule(
             "argument --effort-max-threshold: not allowed with argument --effort-threshold",
         ),
         ("effort_fraction = 2\n", "argument --effort-fraction: must be a number greater than 0"),
-        # One shared threshold or cap is a single value, so an array is never
-        # expanded into repeated options where the last element would win.
         (
             "effort_threshold = [1, 15]\n",
             "argument --effort-threshold: must be a positive finite number",
@@ -671,10 +657,8 @@ def test_documented_effort_commands_run(
     commands = _documented_effort_commands()
     assert len(commands) >= 4
     monkeypatch.chdir(tmp_path)
-    # Documented commands read a timing matrix without an identifier column.
     numeric = "\n".join(line.partition(",")[2] for line in _TIMINGS.splitlines())
     Path("timings.csv").write_text(numeric + "\n", encoding="utf-8")
-    # Create archives before the commands that replay them.
     for command in sorted(commands, key=lambda text: text.startswith("ier response-time-scores")):
         assert not command.endswith("\\"), command
         assert main(shlex.split(command)[1:]) == 0, command
@@ -687,19 +671,14 @@ def test_documented_effort_reflag_rule_matches_the_cli(tmp_path: Path, timings: 
     assert main([*command, "--format", "npz", "--output", str(archive)]) == 0
     saved = load_response_time_archive(archive)
 
-    # The documented effort rules reproduce both timing commands' strict cutoffs.
     for cutoff in ("0.9", "1"):
         replayed = _json_output(["response-time-scores", str(archive), "--threshold", cutoff])
         rescored = _json_output([*command, "--threshold", cutoff])
         assert (saved["scores"] < float(cutoff)).tolist() == replayed["flags"]
         assert response_time_effort_flag(_MATRIX, float(cutoff))[1].tolist() == rescored["flags"]
-    # response_time_score_flags() includes the respondent tied at 0.9, and its
-    # default is a percentile rather than the 0.90 effort cutoff.
     tied = response_time_score_flags(saved["scores"], threshold=0.9, direction="low")
     assert tied.tolist() != saved["flags"].tolist()
 
-    # Prose that sends retained timing scores to response_time_score_flags()
-    # must also give the strict effort rule.
     qualified = 0
     for path in (_ROOT / "README.md", _ROOT / "docs" / "getting-started.md"):
         for block in path.read_text(encoding="utf-8").split("\n\n"):

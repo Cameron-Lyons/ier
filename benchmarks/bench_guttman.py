@@ -22,8 +22,6 @@ def _measure(data: np.ndarray, repeats: int) -> tuple[float, float]:
     counts = np.count_nonzero(~np.isnan(data), axis=1)
     np.testing.assert_array_equal(np.isfinite(result), counts >= 2)
     assert np.all((result[counts >= 2] >= 0) & (result[counts >= 2] <= 1))
-    # Verify a few respondents against the direct pair definition using the
-    # full sample's item order. Keep quadratic checking outside measurement.
     sample = data[:8, column_mean_order(data, ignore_nan=True)]
     errors = np.zeros(len(sample))
     for column in range(1, data.shape[1]):

@@ -15,7 +15,6 @@ def _decimal_percentile(values: np.ndarray, percentile: float) -> float:
     observed = sorted(values[~np.isnan(values)])
     if not observed:
         return 0.0
-    # The linear policy uses the floating-point virtual rank (n - 1) * q.
     position = (len(observed) - 1) * (percentile / 100.0)
     lower = int(position)
     upper = min(lower + 1, len(observed) - 1)

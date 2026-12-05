@@ -68,8 +68,6 @@ def test_sequences_match_scalar_definitions(
     data.flags.writeable = False
     observed_rows = [row[~np.isnan(row)].tolist() for row in data]
 
-    # Tiny batches exercise cross-batch state, partial final batches, and rows
-    # with different valid lengths, even within the same batch.
     with (
         patch("ier._row_statistics._ROW_BATCH_ELEMENTS", items * 7),
         patch("ier.markov._TRANSITION_BATCH_WORKSPACE_BYTES", 512),
@@ -224,7 +222,6 @@ def test_average_runs_ignore_padding_and_leave_empty_rows_unavailable(rows: int)
     with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 12):
         actual = longstring_scores(data, avg=True)
     expected = np.full(rows, np.nan)
-    # Missing responses are compacted, so the first row has runs [1, 1] and [2, 2].
     expected[0] = 2.0
     expected[2] = 2.0
     np.testing.assert_array_equal(actual, expected)
@@ -247,7 +244,7 @@ def test_average_runs_on_single_items_and_extreme_categories() -> None:
 @pytest.mark.parametrize("avg", [1, None, "yes", np.bool_(True)])
 def test_average_run_mode_must_be_boolean(avg: object) -> None:
     with pytest.raises(ValueError, match="avg must be a boolean"):
-        longstring_scores([[1, 2]], avg=avg)  # type: ignore[arg-type]
+        longstring_scores([[1, 2]], avg=avg)
 
 
 def test_average_runs_reject_missing_values_under_strict_policy() -> None:
@@ -258,7 +255,7 @@ def test_average_runs_reject_missing_values_under_strict_policy() -> None:
 @pytest.mark.parametrize("value", [0, 1, -3, True, np.bool_(True), 2.5, math.nan, "5", None])
 def test_pattern_length_must_be_an_integer_of_at_least_two(value: object) -> None:
     with pytest.raises(ValueError, match="max_pattern_length must be an integer of at least 2"):
-        longstring_pattern([[1, 2, 1, 2]], max_pattern_length=value)  # type: ignore[arg-type]
+        longstring_pattern([[1, 2, 1, 2]], max_pattern_length=value)
 
 
 def test_pattern_length_accepts_integer_like_values() -> None:

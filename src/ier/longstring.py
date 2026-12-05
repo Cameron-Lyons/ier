@@ -11,7 +11,7 @@ from typing import Literal, overload
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._response_sequences import sequence_batches, true_run_lengths
 from ier._validation import MatrixLike, validate_boolean, validate_integer, validate_matrix_input
 
@@ -242,8 +242,6 @@ def longstring_scores(
         if avg:
             changes = block[:, 1:] != block[:, :-1]
             if counts is not None:
-                # NaN padding never equals itself; count only changes between
-                # observed responses, at positions j < counts - 1.
                 changes &= np.arange(1, block.shape[1]) < counts[:, None]
             n_runs = np.count_nonzero(changes, axis=1) + 1
             block_scores = (block.shape[1] if counts is None else counts) / n_runs
@@ -290,8 +288,12 @@ def longstring_flag(
         ([1.0, 6.0, 2.0], [False, True, False])
     """
     scores = longstring_scores(x, na_rm=na_rm, avg=avg)
-    # Mirrors the "longstring" and "avgstr" registry flag directions.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["avgstr" if avg else "longstring"],
+    )
     return scores, flags
 
 
@@ -324,8 +326,12 @@ def longstring_pattern_flag(
         ([6.0, 0.0, 0.0], [True, False, False])
     """
     scores = longstring_pattern(x, max_pattern_length=max_pattern_length, na_rm=na_rm)
-    # Mirrors INDEX_REGISTRY["longstring_pattern"].flag_direction.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["longstring_pattern"],
+    )
     return scores, flags
 
 
@@ -349,9 +355,6 @@ def _longest_repeating_patterns(
 
     for k in range(2, min(max_k, n_columns // 2) + 1):
         lengths = true_run_lengths(x[:, k:] == x[:, :-k])
-        # Each lag-k match extends a repeating pattern by one response. Its
-        # final k responses are a rotation of the first k, so checking that
-        # final window excludes constant patterns regardless of run length.
         constant = change_prefix[:, k:] == change_prefix[:, 1 : n_columns - k + 1]
         np.copyto(lengths, 0, where=constant)
         longest = np.max(lengths, axis=1).astype(float)

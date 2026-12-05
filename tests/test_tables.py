@@ -116,7 +116,7 @@ def test_screen_table_respondent_column_uses_numpy_strings() -> None:
     assert next(iter(table)) == "respondent"
     assert table["respondent"].dtype.kind == "U"
     assert table["respondent"].tolist() == ids
-    from_array = screen_table(result, respondent_ids=np.asarray(ids))  # type: ignore[arg-type]
+    from_array = screen_table(result, respondent_ids=np.asarray(ids))
     np.testing.assert_array_equal(from_array["respondent"], ids)
     from_tuple = screen_table(result, respondent_ids=tuple(ids))
     np.testing.assert_array_equal(from_tuple["respondent"], ids)
@@ -162,7 +162,6 @@ def test_screen_table_rejects_misaligned_or_non_string_identifiers(
 
 
 def test_tables_reject_identifiers_that_numpy_would_truncate() -> None:
-    # Fixed-width NumPy Unicode drops a trailing NUL, which would merge "r1\0" into "r1".
     ids = ["r1", "r1\0", "r3", "r4", "r5"]
     with pytest.raises(ValueError, match="respondent IDs cannot end with a NUL character"):
         screen_table(_screen_result(), respondent_ids=ids)
@@ -214,7 +213,6 @@ _UNORDERED_IDS: list[tuple[Callable[[], Any], str]] = [
 def test_tables_and_archives_reject_identifiers_without_respondent_order(
     tmp_path: "Path", make_ids: Callable[[], Any], message: str
 ) -> None:
-    # A set's hash order (or a consumed iterator) would attach IDs to the wrong rows.
     from ier import save_response_time_archive, save_score_archive, save_screen_archive
 
     result = _screen_result()
@@ -235,7 +233,6 @@ def test_tables_and_archives_reject_identifiers_without_respondent_order(
         with pytest.raises(TypeError, match=expected):
             call(respondent_ids)
         if isinstance(respondent_ids, Iterator):
-            # Rejected before reading, so a caller's iterator is left unconsumed.
             assert next(respondent_ids) == "r1"
     assert not destination.exists()
 
@@ -264,7 +261,7 @@ def test_tables_and_archives_accept_ordered_identifier_containers(tmp_path: "Pat
 @pytest.mark.parametrize("value", [1, 0, None, "yes", np.bool_(True)])
 def test_screen_table_rejects_non_boolean_column_selection(option: str, value: object) -> None:
     with pytest.raises(ValueError, match=f"{option} must be a boolean"):
-        screen_table(_screen_result(), **{option: value})  # type: ignore[arg-type]
+        screen_table(_screen_result(), **{option: value})
 
 
 def test_screen_table_rejects_columns_that_do_not_match_respondent_count() -> None:
@@ -274,7 +271,7 @@ def test_screen_table_rejects_columns_that_do_not_match_respondent_count() -> No
         screen_table(cast("ScreenResult", result))
 
     nested = dict(_screen_result())
-    nested["scores"] = {**nested["scores"], "irv": np.zeros((5, 1))}  # type: ignore[dict-item]
+    nested["scores"] = {**nested["scores"], "irv": np.zeros((5, 1))}
     with pytest.raises(ValueError, match="irv_score must contain one value per respondent"):
         screen_table(cast("ScreenResult", nested))
 
@@ -369,7 +366,7 @@ def test_composite_table_can_omit_components_and_validates_inputs() -> None:
         "valid_index_count",
     ]
     with pytest.raises(ValueError, match="include_components must be a boolean"):
-        composite_table(summary, include_components=1)  # type: ignore[arg-type]
+        composite_table(summary, include_components=1)
     with pytest.raises(ValueError, match="expected 4, received 3"):
         composite_table(summary, respondent_ids=["a", "b", "c"])
 
@@ -396,7 +393,6 @@ def test_overlap_and_jaccard_match_hand_counts() -> None:
         },
         thresholds={"irv": 0.5, "longstring": 5.0, "mahad": 10.0},
     )
-    # irv flags rows 0, 1, 3; longstring flags 0, 2, 3; mahad flags nobody.
     names, overlap = index_agreement(result, kind="overlap")
     assert names == ["irv", "longstring", "mahad"]
     assert overlap.dtype == np.float64
@@ -425,7 +421,7 @@ def test_overlap_counts_cross_row_batches_and_include_presence_indices() -> None
 def test_agreement_of_an_empty_screen_is_empty() -> None:
     result = screen_scores({}, n_respondents=4, errors={"mad": "unconfigured"})
     for kind in ("overlap", "jaccard", "spearman"):
-        names, matrix = index_agreement(result, kind)  # type: ignore[arg-type]
+        names, matrix = index_agreement(result, kind)
         assert names == []
         assert matrix.shape == (0, 0)
 
@@ -436,25 +432,24 @@ def test_agreement_takes_screen_result_like_the_plot_helpers() -> None:
     assert names == result["indices_used"]
     np.testing.assert_array_equal(matrix, index_agreement(result, "overlap")[1])
     with pytest.raises(TypeError, match="result"):
-        index_agreement(result=result)  # type: ignore[call-arg]
+        index_agreement(result=result)
 
 
 @pytest.mark.parametrize("kind", ["pearson", "", None, 3, "Jaccard"])
 def test_agreement_rejects_unknown_kinds(kind: object) -> None:
     with pytest.raises(ValueError, match="kind must be 'overlap', 'jaccard', or 'spearman'"):
-        index_agreement(_screen_result(), kind)  # type: ignore[arg-type]
+        index_agreement(_screen_result(), kind)
 
 
 @pytest.mark.parametrize("kind", ["overlap", "spearman"])
 def test_agreement_rejects_misaligned_vectors(kind: str) -> None:
     result = dict(_screen_result())
     key = "flags" if kind == "overlap" else "scores"
-    result[key] = {**result[key], "longstring": np.zeros(4)}  # type: ignore[dict-item]
+    result[key] = {**result[key], "longstring": np.zeros(4)}
     with pytest.raises(ValueError, match="longstring result vector must contain one value"):
-        index_agreement(cast("ScreenResult", result), kind)  # type: ignore[arg-type]
+        index_agreement(cast("ScreenResult", result), kind)
 
 
-# Registered indices whose low scores are suspicious; Spearman agreement negates them.
 _LOW_DIRECTION = frozenset({"irv", "psychsyn", "person_total", "markov"})
 
 
@@ -498,15 +493,15 @@ def test_spearman_matches_brute_force_rank_oracle(seed: int) -> None:
     n_respondents = 41
     irv = rng.normal(size=n_respondents)
     irv[rng.random(n_respondents) < 0.2] = np.nan
-    psychsyn = rng.normal(size=n_respondents) + irv  # identical availability to irv
-    longstring = rng.integers(0, 4, size=n_respondents).astype(float)  # heavy ties
+    psychsyn = rng.normal(size=n_respondents) + irv
+    longstring = rng.integers(0, 4, size=n_respondents).astype(float)
     mahad = np.round(rng.normal(size=n_respondents), 1)
     mahad[rng.random(n_respondents) < 0.3] = np.nan
-    person_total = np.full(n_respondents, 0.25)  # constant scores
+    person_total = np.full(n_respondents, 0.25)
     markov = np.full(n_respondents, np.nan)
-    markov[[3, 17]] = [0.1, 0.2]  # too few observations
+    markov[[3, 17]] = [0.1, 0.2]
     guttman = np.full(n_respondents, np.nan)
-    guttman[[0, 1, 2, 5, 8]] = [1.0, 1.0, 2.0, 3.0, 3.0]  # sparse, tied
+    guttman[[0, 1, 2, 5, 8]] = [1.0, 1.0, 2.0, 3.0, 3.0]
     onset = np.where(rng.random(n_respondents) < 0.5, 12.0, np.nan)
     scores = {
         "irv": irv,
@@ -539,7 +534,7 @@ def test_spearman_handles_monotone_transforms_and_reversals() -> None:
     base = np.array([0.5, 3.0, 1.0, 9.0, 2.0, 4.0])
     result = screen_scores(
         {
-            "irv": -base,  # low irv is suspicious, so its suspiciousness ranks follow base
+            "irv": -base,
             "longstring": np.exp(base),
             "mahad": -base,
             "person_total": np.array([1.0, 1.0, 2.0, 2.0, 3.0, 3.0]),
@@ -553,8 +548,6 @@ def test_spearman_handles_monotone_transforms_and_reversals() -> None:
 
 
 def test_spearman_orients_scores_by_flag_direction() -> None:
-    # Respondent 0 is the most suspicious on both indices and respondent 5 the least:
-    # irv flags low scores while longstring flags high scores.
     result = screen_scores(
         {
             "irv": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
@@ -569,7 +562,6 @@ def test_spearman_orients_scores_by_flag_direction() -> None:
     assert names == ["irv", "longstring", "psychsyn"]
     assert jaccard[0, 1] == 1.0
     np.testing.assert_allclose([rho[0, 1], rho[1, 0]], [1.0, 1.0], rtol=0, atol=1e-15)
-    # Two low-direction indices keep the sign of their raw rank correlation.
     raw = _oracle_spearman(result["scores"]["irv"], result["scores"]["psychsyn"])
     np.testing.assert_allclose(rho[0, 2], raw, rtol=0, atol=1e-12)
     np.testing.assert_allclose(rho[1, 2], raw, rtol=0, atol=1e-12)
@@ -586,7 +578,6 @@ def test_spearman_ignores_non_finite_scores_and_keeps_unregistered_indices() -> 
     names, matrix = index_agreement(result, kind="spearman")
 
     assert names == ["custom", "irv"]
-    # Unregistered scores keep their raw orientation; low-direction irv is negated.
     expected = _oracle_spearman(result["scores"]["custom"], -result["scores"]["irv"])
     np.testing.assert_allclose(matrix[0, 1], expected, rtol=0, atol=1e-12)
     np.testing.assert_array_equal(np.diagonal(matrix), [1.0, 1.0])

@@ -54,8 +54,6 @@ def _reference_ml_theta_batch(
     if scaled:
         estimates = _initial_scaled_theta(active_responses, a, b, estimates, valid)
 
-    # Saturated predictors and tiny moments are valid finite-model limits.
-    # Unrepresentable Newton steps fall back to the safeguarded bracket.
     with np.errstate(over="ignore", under="ignore"):
         a_squared = None if scaled else a**2
         for _ in range(64):
@@ -130,8 +128,6 @@ def _two_parameter_data(
     data = (rng.random((n_rows, n_items)) < logistic_transform(a * (ability[:, None] - b))).astype(
         float
     )
-    # One in twenty responses against the trend puts the root outside [-4, 4]
-    # for modest slopes, so these rows bisect toward a bracket bound.
     for row in range(0, n_rows, 97):
         data[row] = 0.0
         data[row, rng.choice(n_items, size=max(1, n_items // 20), replace=False)] = 1.0
@@ -167,13 +163,10 @@ def test_two_parameter_estimates_are_bit_identical(
     actual = _estimate_theta(data, a, b, na_rm=na_rm)
     assert np.array_equal(actual, expected, equal_nan=True)
     if na_rm or not missing_rate:
-        # The fixture must include roots that bisect toward a bracket bound.
         assert np.count_nonzero(np.abs(np.abs(actual) - 4.0) < 1e-9) >= 10
 
 
 def test_batches_with_and_without_missing_responses_are_bit_identical() -> None:
-    # Only the first previous batch had missing responses; the rest used
-    # unmasked reductions, while every new batch mixes both kinds of rows.
     rng = np.random.default_rng(613)
     data, a, b = _two_parameter_data(rng, 6000, 60)
     data[:60][rng.random((60, 60)) < 0.1] = np.nan
@@ -269,8 +262,6 @@ def test_dichotomized_likert_estimates_are_bit_identical(layout: str) -> None:
 def test_reduced_precision_estimates_are_bit_identical(
     dtype: type[np.floating], missing_rate: float, na_rm: bool
 ) -> None:
-    # Binary float32/float16 inputs start from estimates in their own precision,
-    # and the previous solver rounded every Newton iterate back to it.
     rng = np.random.default_rng(8191)
     data, a, b = _two_parameter_data(rng, 1500, 60, missing_rate=missing_rate)
     data = data.astype(dtype)
@@ -364,7 +355,6 @@ def test_resolved_rows_leave_the_newton_workspace() -> None:
     with patch("ier.lz.logistic_transform", counting_transform):
         theta = _ml_theta_batch(data, a, b)
     interior = np.count_nonzero(np.abs(theta) != 3.0)
-    # Bracket-bound rows bisect for dozens of iterations, but only they remain.
     assert len(evaluated_rows) > 30
     assert evaluated_rows[-1] < 10
     assert sum(evaluated_rows) < 8 * interior
@@ -394,7 +384,6 @@ def test_iteration_budget_keeps_last_candidates() -> None:
     def two_iterations(_: int) -> range:
         return builtins.range(2)
 
-    # Rows still moving when the iteration budget ends keep their last candidates.
     with patch("ier.lz.range", two_iterations, create=True):
         actual = _ml_theta_batch(data, a, b)
     with patch(f"{__name__}.range", two_iterations, create=True):

@@ -54,11 +54,9 @@ def main() -> None:
         float, order=args.order
     )
     data[rng.random(data.shape) < args.missing_rate] = np.nan
-    # Keep every item observed for parameter estimation, even at high missingness.
     data[0] = 0.0
     data[1] = args.categories - 1.0
 
-    # Isolate calibration from preprocessing when measuring discrimination alone.
     prepared = _dichotomize(data) if args.operation == "discrimination" else data
 
     def operation() -> np.ndarray:

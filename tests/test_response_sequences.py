@@ -28,7 +28,6 @@ def _assert_identical(matches: np.ndarray) -> None:
 @pytest.mark.parametrize("layout", ["C", "F"])
 def test_run_lengths_match_previous_kernel(width: int, layout: str) -> None:
     rng = np.random.default_rng(width)
-    # Mix sparse, balanced, and dense matches with constant rows in each batch.
     probabilities = np.linspace(0.05, 0.98, 37)[:, None]
     matches = rng.random((37, width)) < probabilities
     matches[3] = True

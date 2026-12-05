@@ -12,7 +12,6 @@ from ier._scale_halves import HalfMeans, group_batches
 def _exact_means(data: np.ndarray, groups: list[np.ndarray]) -> np.ndarray:
     """Round every group's exact mean once; infinities follow IEEE sums."""
     means = np.full((len(data), len(groups)), np.nan)
-    # Integers stay exact; floating responses widen exactly to float64.
     rows = data if data.dtype.kind in "biu" else np.asarray(data, dtype=float)
     for row_number, row in enumerate(rows):
         for group_number, columns in enumerate(groups):
@@ -85,7 +84,6 @@ def test_exact_midpoints_round_to_even() -> None:
     naive = np.nanmean(data, axis=1)
 
     _assert_correctly_rounded(data, groups)
-    # The data exercise rounding: naive sums miss many correctly rounded means.
     assert np.count_nonzero(naive != exact) > 100
 
 

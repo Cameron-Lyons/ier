@@ -149,9 +149,7 @@ def test_float_items_round_each_exact_reflection_once() -> None:
 @pytest.mark.parametrize(
     ("scale_min", "scale_max", "values"),
     [
-        # Cancellation leaves only the endpoint residual.
         (-0.1, 0.30000000000000004, [0.2, 0.1, 0.25, 0.0, 0.05, -0.1]),
-        # A rounded correction near a rounding midpoint is recomputed exactly.
         (5.905306427913862e-18, 1.1655705045063483e17, [3.260500540269927e16, 1.0, 2.5e16]),
         (-2.789278090258446e-18, 1.943487081852115e16, [7144510713290445.0, 5859577342029433.0]),
     ],
@@ -238,7 +236,6 @@ def test_responses_outside_the_bounds_are_rejected(
 def test_low_precision_responses_are_checked_against_exact_bounds(
     data: np.ndarray, bounds: tuple[float, float]
 ) -> None:
-    # The bound rounds to the stored response in the input's precision.
     assert data.dtype.type(bounds[0]) <= data[0, 0] <= data.dtype.type(bounds[1])
     with pytest.raises(ValueError, match="within scale_min and scale_max"):
         reverse_score(data, [0], *bounds)
@@ -272,7 +269,6 @@ def test_extended_precision_responses_are_checked_exactly() -> None:
     with pytest.raises(ValueError, match="within scale_min and scale_max"):
         reverse_score(data, [0], 0.0, 1.0)
     reverse_score(data, [0], 0.0, 1.0000000000000002)
-    # Inferred extended-precision endpoints hold the extended response exactly.
     assert reverse_score(data, [0, 1]).dtype == np.float64
 
 

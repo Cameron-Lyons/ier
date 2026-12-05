@@ -114,7 +114,6 @@ def main() -> None:
         parser.error(f"indices must be between 1 and {len(available_names)}")
     if args.compress_level is not None and not args.compress:
         parser.error("--compress-level requires --compress")
-    # Raw writers use the level the validated writers resolve from None.
     level = _DEFAULT_COMPRESSION_LEVEL if args.compress_level is None else args.compress_level
 
     names = available_names[: args.indices]

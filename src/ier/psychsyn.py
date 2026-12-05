@@ -16,7 +16,7 @@ import numpy as np
 
 from ier._column_statistics import column_correlations, pairwise_column_correlations
 from ier._correlation import selected_row_correlations
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._summary import calculate_summary_stats
 from ier._validation import MatrixLike, validate_boolean, validate_matrix_input
 from ier.types import ItemCorrelationMode
@@ -287,11 +287,9 @@ def _compute_person_scores(
     if n_pairs == 0:
         return scores, diag_values
 
-    # Bound both the selected pairs and any row selection from the original matrix.
     batch_rows = max(1, _PSYCHSYN_BATCH_ELEMENTS // max(x.shape[1], 2 * n_pairs, 16))
     selected_items = np.unique(item_pairs)
     left_indices, right_indices = item_pairs[:, 0], item_pairs[:, 1]
-    # Pair positions among the selected items count answered pairs from one mask.
     left_selected, right_selected = np.searchsorted(selected_items, item_pairs.T)
 
     for start in range(0, n_rows, batch_rows):
@@ -313,7 +311,6 @@ def _compute_person_scores(
                 has_missing=True,
                 zero_variance=0.0,
             )
-            # Fewer than two answered pairs cannot supply a respondent correlation.
             batch_scores[pair_counts < 2] = np.nan
             scores[start:stop] = batch_scores
             continue
@@ -605,8 +602,12 @@ def psychsyn_flag(
         item_correlations=item_correlations,
     )
 
-    # Mirrors INDEX_REGISTRY["psychsyn"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["psychsyn"],
+    )
 
     return scores, flags
 
@@ -663,7 +664,11 @@ def psychant_flag(
         item_correlations=item_correlations,
     )
 
-    # Mirrors INDEX_REGISTRY["psychant"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["psychant"],
+    )
 
     return scores, flags

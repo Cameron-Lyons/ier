@@ -3,11 +3,12 @@
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, SupportsFloat, SupportsIndex
 
 import numpy as np
 from numpy.typing import ArrayLike
 
+from ier._flagging import INDEX_FLAG_DIRECTIONS
 from ier._validation import validate_integer
 from ier.acquiescence import acquiescence
 from ier.autocorrelation import autocorrelation
@@ -110,9 +111,7 @@ class IndexSpec:
     flag_mode: FlagMode = "percentile"
     required_error: Callable[[IndexOptions], str | None] | None = None
     required_options: tuple[str, ...] = ()
-    # At least one option in each group must be set, e.g. interchangeable answer forms.
     alternative_options: tuple[tuple[str, ...], ...] = ()
-    # Scores responses with IndexOptions.reverse_keyed_items reverse-scored.
     keyed_input: bool = False
 
 
@@ -137,8 +136,6 @@ def _missing_required_options(spec: IndexSpec, options: IndexOptions) -> str | N
 
 
 def _irv_scores(x: np.ndarray, options: IndexOptions) -> np.ndarray:
-    # Validate before choosing the mode: True and 1.0 equal 1 but are not section
-    # counts, so they must fail rather than silently select the unsplit computation.
     num_split = validate_integer(
         options.irv_num_split, message="num_split must be a positive integer", minimum=1
     )
@@ -282,7 +279,7 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
     "irv": IndexSpec(
         name="irv",
         scorer=_irv_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["irv"],
         composite_multiplier=-1.0,
         default_screen=True,
         default_composite=True,
@@ -290,7 +287,7 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
     "longstring": IndexSpec(
         name="longstring",
         scorer=lambda x, options: longstring_scores(x, na_rm=options.na_rm),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["longstring"],
         default_screen=True,
         default_composite=True,
     ),
@@ -301,21 +298,20 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
             max_pattern_length=options.longstring_max_pattern_length,
             na_rm=options.na_rm,
         ),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["longstring_pattern"],
         default_screen=True,
     ),
     "mahad": IndexSpec(
         name="mahad",
-        # Reverse scoring is affine per item, so distances need no keyed copy.
         scorer=lambda x, options: mahad(x, na_rm=options.na_rm, method="iqr"),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["mahad"],
         default_screen=True,
         default_composite=True,
     ),
     "psychsyn": IndexSpec(
         name="psychsyn",
         scorer=_psychsyn_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["psychsyn"],
         composite_multiplier=-1.0,
         default_screen=True,
         default_composite=True,
@@ -323,15 +319,12 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
     "psychant": IndexSpec(
         name="psychant",
         scorer=_psychant_scores,
-        # Attentive respondents answer antonym pairs in opposite directions,
-        # so near-zero or positive correlations are the suspicious tail.
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["psychant"],
     ),
     "person_total": IndexSpec(
         name="person_total",
-        # The reference item profile comes from the presented items' own means.
         scorer=lambda x, options: person_total(x, na_rm=options.na_rm),
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["person_total"],
         composite_multiplier=-1.0,
         default_screen=True,
         default_composite=True,
@@ -339,21 +332,21 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
     "markov": IndexSpec(
         name="markov",
         scorer=lambda x, options: markov(x, na_rm=options.na_rm),
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["markov"],
         composite_multiplier=-1.0,
         default_screen=True,
     ),
     "missing_rate": IndexSpec(
         name="missing_rate",
         scorer=_missing_rate_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["missing_rate"],
     ),
     "u3_poly": IndexSpec(
         name="u3_poly",
         scorer=lambda x, options: u3_poly(
             x, scale_min=options.scale_min, scale_max=options.scale_max
         ),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["u3_poly"],
         default_screen=True,
         composite_enabled=False,
     ),
@@ -365,14 +358,14 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
             scale_max=options.scale_max,
             tolerance=options.midpoint_tolerance,
         ),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["midpoint"],
         default_screen=True,
         composite_enabled=False,
     ),
     "acquiescence": IndexSpec(
         name="acquiescence",
         scorer=_acquiescence_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["acquiescence"],
         default_screen=True,
         composite_enabled=False,
     ),
@@ -381,30 +374,29 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
         scorer=lambda x, options: guttman(
             x, na_rm=options.na_rm, normalize=options.guttman_normalize
         ),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["guttman"],
         default_screen=True,
         default_composite=False,
-        # A cumulative pattern requires every item to order respondents one way.
         keyed_input=True,
     ),
     "individual_reliability": IndexSpec(
         name="individual_reliability",
         scorer=_reliability_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["individual_reliability"],
         composite_multiplier=-1.0,
         keyed_input=True,
     ),
     "onset": IndexSpec(
         name="onset",
         scorer=_onset_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["onset"],
         flag_mode="present",
         composite_enabled=False,
     ),
     "evenodd": IndexSpec(
         name="evenodd",
         scorer=_evenodd_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["evenodd"],
         composite_multiplier=-1.0,
         required_options=("evenodd_factors",),
         keyed_input=True,
@@ -412,65 +404,63 @@ INDEX_REGISTRY: dict[str, IndexSpec] = {
     "mad": IndexSpec(
         name="mad",
         scorer=_mad_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["mad"],
         required_options=("mad_positive_items", "mad_negative_items"),
     ),
     "lz": IndexSpec(
         name="lz",
         scorer=lambda x, options: lz(x, model=options.lz_model, na_rm=options.na_rm),
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["lz"],
         composite_multiplier=-1.0,
-        # Item response models assume responses increase with one latent trait.
         keyed_input=True,
     ),
     "semantic_syn": IndexSpec(
         name="semantic_syn",
         scorer=_semantic_syn_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["semantic_syn"],
         composite_multiplier=-1.0,
         required_options=("semantic_item_pairs",),
     ),
     "semantic_ant": IndexSpec(
         name="semantic_ant",
         scorer=_semantic_ant_scores,
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["semantic_ant"],
         composite_multiplier=-1.0,
         required_options=("semantic_item_pairs",),
     ),
     "infrequency": IndexSpec(
         name="infrequency",
         scorer=_infrequency_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["infrequency"],
         required_options=("infrequency_item_indices",),
-        # Acceptable ranges replace expected responses as the answer key.
         alternative_options=(("infrequency_expected_responses", "infrequency_acceptable_ranges"),),
     ),
     "avgstr": IndexSpec(
         name="avgstr",
         scorer=lambda x, options: longstring_scores(x, na_rm=options.na_rm, avg=True),
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["avgstr"],
     ),
     "autocorrelation": IndexSpec(
         name="autocorrelation",
         scorer=_autocorrelation_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["autocorrelation"],
     ),
     "gpoly": IndexSpec(
         name="gpoly",
         scorer=_gpoly_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["gpoly"],
         keyed_input=True,
     ),
     "u3poly_fit": IndexSpec(
         name="u3poly_fit",
         scorer=_u3poly_scores,
-        flag_direction="high",
+        flag_direction=INDEX_FLAG_DIRECTIONS["u3poly_fit"],
         keyed_input=True,
     ),
     "ht": IndexSpec(
         name="ht",
         scorer=lambda x, options: ht(x, na_rm=options.na_rm),
-        flag_direction="low",
+        flag_direction=INDEX_FLAG_DIRECTIONS["ht"],
         composite_multiplier=-1.0,
         keyed_input=True,
     ),
@@ -590,10 +580,12 @@ def numeric_override(
 
     def convert(name: str, value: object) -> float:
         message = f"{label} for {name} must be {requirement}"
-        if isinstance(value, (bool, np.bool_)):
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (SupportsFloat, SupportsIndex, str, bytes, bytearray)
+        ):
             raise ValueError(message)
         try:
-            number = float(value)  # ty: ignore[invalid-argument-type]
+            number = float(value)
         except (TypeError, ValueError, OverflowError) as error:
             raise ValueError(message) from error
         if not valid(number):
@@ -630,9 +622,7 @@ def validate_min_valid_indices(
     return min_valid_indices
 
 
-# The matrix one index reads, with any failure preparing it.
 _IndexInput = tuple[np.ndarray, IndexScoreResult | None]
-# Keyed scorers whose response scale IndexOptions.person_fit_ncat declares.
 _PERSON_FIT_SCALE_INDICES = frozenset({"gpoly", "u3poly_fit"})
 
 
@@ -652,7 +642,6 @@ def _keyed_responses(
     inputs: list[_IndexInput] = [(x, None)] * len(indices)
     if items is None:
         return inputs
-    # Two given endpoints already fix the declared scale, so one copy serves all.
     declares_scale = options.person_fit_ncat is not None and (
         options.scale_min is None or options.scale_max is None
     )
@@ -673,13 +662,11 @@ def _recoded_input(
     """Reverse-score ``items``, on the declared person-fit scale when ``declared``."""
     bounds: tuple[float | None, float | None] = (options.scale_min, options.scale_max)
     if declared:
-        # Resolve the scale exactly as gpoly and u3poly_fit will.
         try:
             scale = _category_bounds(x, options.person_fit_ncat, *bounds)
         except (ValueError, TypeError) as error:
-            # The scorers reject this scale on their own; report their message.
             return x, (None, str(error), error)
-        if scale is not None:  # None: every response is missing, nothing to recode.
+        if scale is not None:
             bounds = scale
     try:
         return reverse_score(x, items, *bounds), None
@@ -756,7 +743,7 @@ def score_registered_indices(
     """
     if not isinstance(strict, bool):
         raise ValueError("strict must be a boolean")
-    if not validated:  # Orchestrators validate their request once, before scoring.
+    if not validated:
         workers = validate_worker_count(workers)
         validate_index_names(indices)
 
@@ -775,7 +762,6 @@ def score_registered_indices(
             )
         return scores, errors
 
-    # Keep the default import path lean; concurrency is an explicit opt-in.
     from concurrent.futures import ThreadPoolExecutor  # noqa: PLC0415
 
     with ThreadPoolExecutor(max_workers=min(workers, len(indices))) as executor:

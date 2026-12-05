@@ -49,8 +49,6 @@ def _prepare_expected_responses(
     if dtype.kind not in "iub":
         comparison_dtype = np.result_type(np.empty((), dtype=dtype).real.dtype, float)
         expected = expected.astype(comparison_dtype, copy=False)
-        # An integer answer that the comparison dtype cannot represent cannot
-        # equal a response. Avoid accepting its rounded neighbour.
         for item, value in enumerate(values):
             if isinstance(value, (int, np.integer)):
                 target = np.asarray([int(value)], dtype=comparison_dtype)[0]
@@ -65,8 +63,6 @@ def _prepare_expected_responses(
     targets = np.zeros(len(expected), dtype=dtype)
     impossible = np.ones(len(expected), dtype=bool)
     for item, value in enumerate(values):
-        # Preserve integer answers before float conversion, including unsigned
-        # endpoints. Fractional and out-of-range answers cannot match a category.
         answer = int(value) if isinstance(value, (int, np.integer)) else float(expected[item])
         if lower <= answer <= upper and answer == int(answer):
             targets[item] = int(answer)
@@ -141,8 +137,6 @@ def _integer_range(
     """Return the clamped integer categories inside an inclusive range, or None."""
     if low == math.inf or high == -math.inf:
         return None
-    # Integers satisfy x >= low exactly when x >= ceil(low), and x <= high
-    # exactly when x <= floor(high).
     first = minimum if low == -math.inf else max(math.ceil(low), minimum)
     last = maximum if high == math.inf else min(math.floor(high), maximum)
     return (first, last) if first <= last else None
@@ -153,8 +147,6 @@ def _prepare_acceptable_ranges(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
     """Return per-item bounds that compare exactly with responses of ``dtype``."""
     if dtype.kind not in "iub":
-        # Array operands keep NumPy 1.x from rounding float64 bounds to the
-        # response dtype before comparing float16/float32 observations.
         comparison_dtype = np.result_type(dtype, float)
         lows = np.array(
             [_float_range_bound(low, comparison_dtype, lower=True) for low, _ in bounds],
@@ -171,7 +163,6 @@ def _prepare_acceptable_ranges(
     else:
         limits = np.iinfo(dtype.name)
         minimum, maximum = int(limits.min), int(limits.max)
-    # Comparing in the response dtype keeps large integer categories exact.
     lows = np.zeros(len(bounds), dtype=dtype)
     highs = np.zeros(len(bounds), dtype=dtype)
     impossible = np.zeros(len(bounds), dtype=bool)
@@ -268,15 +259,13 @@ def infrequency(
         if highs is None:
             mismatch = block != low_or_expected
         else:
-            # A missing response lies outside every range; the policy below
-            # decides whether it counts.
             mismatch = block >= low_or_expected
             mismatch &= block <= highs
             np.logical_not(mismatch, out=mismatch)
         if impossible is not None:
             mismatch |= impossible
         observed = None if missing == "fail" or block.dtype.kind in "iub" else ~np.isnan(block)
-        del block  # Release selected responses before allocating the next batch.
+        del block
         if observed is not None:
             mismatch &= observed
         scores = failures[start:stop]

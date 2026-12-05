@@ -24,7 +24,6 @@ if TYPE_CHECKING:
     from ier._validation import MatrixLike
 
 
-# The whole-matrix implementation that bounded batches replaced, kept as the oracle.
 def _reference_reverse_score(
     x: MatrixLike,
     items: Sequence[int],
@@ -161,7 +160,6 @@ def _assert_identical(actual: np.ndarray, expected: np.ndarray) -> None:
     if expected.dtype.kind == "f":
         missing = np.isnan(expected)
         np.testing.assert_array_equal(np.isnan(actual), missing)
-        # Every other value matches bit for bit, signed zeros included.
         assert np.where(missing, 0, actual).tobytes() == np.where(missing, 0, expected).tobytes()
     else:
         assert actual.tobytes() == expected.tobytes()
@@ -188,7 +186,6 @@ def _integer_cases(dtype: np.dtype[Any], rng: np.random.Generator) -> Iterator[A
         (0, min(high, 2**53 + 3), (-1, min(high, 2**53 + 3))),
         (low, high, (low - 0.25, float(high))),
     ]:
-        # Exact Python integers span even the full uint64 range.
         steps = [int(rng.integers(0, 2**62)) for _ in range(math.prod(shape))]
         values = [data_low + step * (data_high - data_low) // 2**62 for step in steps]
         data = np.array(values, dtype=object).reshape(shape)
@@ -219,12 +216,10 @@ def _float_cases(dtype: np.dtype[Any], rng: np.random.Generator) -> Iterator[Any
     shape = (int(rng.integers(1, 40)), int(rng.integers(1, 7)))
     for low, high in bounds_list:
         data_low, data_high = max(low, -largest), min(high, largest)
-        # Halves keep the span finite at the float64 limit.
         span = rng.random(shape) * (data_high / 2 - data_low / 2)
         values = 2 * (data_low / 2 + span)
         values.flat[0] = data_low
         data = values.astype(dtype)
-        # Responses that round past a bound in the input precision become missing.
         data[(data.astype(float) < low) | (data.astype(float) > high)] = np.nan
         data[rng.random(shape) < 0.15] = np.nan
         if low <= 0.0 <= high:
@@ -246,7 +241,6 @@ def _differential_cases() -> Iterator[Any]:
     for name in _FLOAT_DTYPES:
         for data, bounds in _float_cases(np.dtype(name), rng):
             yield pytest.param(data, bounds, id=f"{name}-{bounds}")
-    # Responses beyond the bounds fail in both implementations with one message.
     yield pytest.param(np.array([[0, 3], [2, 6]]), (1, 5), id="outside-int")
     yield pytest.param(np.array([[0.5, 3.0]], dtype="f4"), (1.0, 5.0), id="outside-float")
     yield pytest.param(np.array([[1.0, np.inf]]), (None, None), id="infinite")
@@ -294,7 +288,6 @@ def test_random_float_reflections_match_the_reference_across_batches(seed: int) 
 
 
 def test_midpoint_repairs_land_in_their_own_batch_rows() -> None:
-    # These reflections need exact rounding; batches of one row offset each repair.
     values = [3.260500540269927e16, 1.0, 2.5e16, 1.1655705045063483e17]
     data = np.array([values, values[::-1], values[1:] + values[:1]])
     bounds = (5.905306427913862e-18, 1.1655705045063483e17)
@@ -360,7 +353,6 @@ def test_working_memory_beyond_the_returned_copy_is_bounded(
 
     result, peak = _traced_peak(reverse_score, data, list(range(60)), *bounds)
 
-    # The whole-matrix version kept several full selected-column copies (over 70 MB).
     assert peak - result.nbytes < 8 * 2**20
 
 

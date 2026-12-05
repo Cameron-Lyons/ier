@@ -68,7 +68,7 @@ def test_screen_archive_retains_all_failed_indices_for_reuse(tmp_path: Path) -> 
     original = screen(
         [[1.0, 2.0, 3.0], [3.0, 3.0, 3.0]],
         indices=["mad", "evenodd"],
-        **options,  # type: ignore[arg-type]
+        **options,
     )
     assert original["scores"] == {}
     assert list(original["errors"]) == ["mad", "evenodd"]
@@ -80,7 +80,7 @@ def test_screen_archive_retains_all_failed_indices_for_reuse(tmp_path: Path) -> 
         loaded["scores"],
         errors=loaded["errors"],
         n_respondents=loaded["n_respondents"],
-        **options,  # type: ignore[arg-type]
+        **options,
     )
 
     assert loaded["n_respondents"] == 2
@@ -89,7 +89,7 @@ def test_screen_archive_retains_all_failed_indices_for_reuse(tmp_path: Path) -> 
     assert reused["errors"] == original["errors"]
     assert reused["n_respondents"] == original["n_respondents"]
     for name in ("flag_counts", "valid_index_counts", "consensus_eligible", "consensus_flags"):
-        np.testing.assert_array_equal(reused[name], original[name])  # type: ignore[literal-required]
+        np.testing.assert_array_equal(reused[name], original[name])
 
 
 def test_detailed_composite_archive_round_trip_supports_reuse(tmp_path: Path) -> None:
@@ -242,7 +242,6 @@ def test_malformed_response_time_archive_is_rejected(
 
 
 def test_response_time_flags_load_as_canonical_booleans(tmp_path: Path) -> None:
-    # A Boolean byte of 2 compares as True, so it agrees with the threshold rule.
     payload = _response_time_payload()
     payload["flags"] = np.asarray([2, 0], dtype=np.uint8).view(np.bool_)
     destination = tmp_path / "timing.npz"
@@ -388,11 +387,11 @@ def test_public_response_time_writer_rejects_invalid_core_inputs(
     destination = tmp_path / "timing.npz"
 
     with pytest.raises(ValueError, match=message):
-        save_response_time_archive(  # type: ignore[arg-type]
+        save_response_time_archive(
             destination,
             scores,
             flags,
-            **metadata,  # type: ignore[arg-type]
+            **metadata,
         )
     assert not destination.exists()
 
@@ -423,7 +422,7 @@ def test_public_response_time_writer_rejects_path_and_identifiers(tmp_path: Path
                 scores,
                 flags,
                 threshold=1.5,
-                respondent_ids=respondent_ids,  # type: ignore[arg-type]
+                respondent_ids=respondent_ids,
             )
 
 
@@ -621,7 +620,7 @@ def test_public_writer_rejects_invalid_explicit_respondent_count(
             destination,
             {},
             errors={"mad": "unconfigured item pairs"},
-            n_respondents=n_respondents,  # type: ignore[arg-type]
+            n_respondents=n_respondents,
         )
     assert destination.read_bytes() == b"existing-content"
 
@@ -719,9 +718,9 @@ def test_public_writer_rejects_invalid_core_inputs(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="must end in .npz"):
         save_score_archive(tmp_path / "scores.bin", valid)
     with pytest.raises(ValueError, match="result_type"):
-        save_score_archive(destination, valid, result_type="unknown")  # type: ignore[arg-type]
+        save_score_archive(destination, valid, result_type="unknown")
     with pytest.raises(TypeError, match="scores must be a mapping"):
-        save_score_archive(destination, [])  # type: ignore[arg-type]
+        save_score_archive(destination, [])
     with pytest.raises(ValueError, match="does not contain reusable"):
         save_score_archive(destination, {})
     with pytest.raises(ValueError, match="invalid index"):
@@ -743,7 +742,7 @@ def test_public_writer_rejects_invalid_error_metadata(tmp_path: Path) -> None:
     scores = {"irv": [0.1, 0.2]}
 
     with pytest.raises(TypeError, match="errors must be a mapping"):
-        save_score_archive(destination, scores, errors=[])  # type: ignore[arg-type]
+        save_score_archive(destination, scores, errors=[])
     with pytest.raises(ValueError, match="both scores and errors"):
         save_score_archive(destination, scores, errors={"irv": "failed"})
     with pytest.raises(ValueError, match="invalid index"):
@@ -751,7 +750,7 @@ def test_public_writer_rejects_invalid_error_metadata(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="messages must be nonblank"):
         save_score_archive(destination, scores, errors={"mad": "  "})
     with pytest.raises(ValueError, match="messages must be strings"):
-        save_score_archive(destination, scores, errors={"mad": 1})  # type: ignore[dict-item]
+        save_score_archive(destination, scores, errors={"mad": 1})
     with pytest.raises(ValueError, match="invalid index"):
         save_score_archive(
             destination,
@@ -777,7 +776,7 @@ def test_public_writer_rejects_invalid_respondent_ids(tmp_path: Path) -> None:
         save_score_archive(
             destination,
             scores,
-            respondent_ids=["case-1", 2],  # type: ignore[list-item]
+            respondent_ids=["case-1", 2],
         )
 
 
