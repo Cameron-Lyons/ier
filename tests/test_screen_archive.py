@@ -64,7 +64,6 @@ SCREEN_MEMBERS = [
 def _responses() -> np.ndarray:
     rng = np.random.default_rng(11)
     data = rng.integers(1, 6, size=(80, 30)).astype(float)
-    # Careless onset: attentive answers followed by straightlining.
     data[::9, 15:] = 3.0
     data[::13, rng.integers(0, 30)] = np.nan
     data[5] = np.nan
@@ -96,21 +95,21 @@ def _assert_same_result(actual: ScreenResult, expected: ScreenResult) -> None:
         "errors",
         "n_respondents",
     ):
-        assert actual[key] == expected[key], key  # type: ignore[literal-required]
+        assert actual[key] == expected[key], key
     for key in ("scores", "flags"):
-        assert list(actual[key]) == list(expected[key])  # type: ignore[literal-required]
-        for name, values in expected[key].items():  # type: ignore[literal-required]
-            loaded = actual[key][name]  # type: ignore[literal-required]
+        assert list(actual[key]) == list(expected[key])
+        for name, values in expected[key].items():
+            loaded = actual[key][name]
             np.testing.assert_array_equal(loaded, values, err_msg=f"{key}:{name}")
             assert loaded.dtype == values.dtype
     for key in ("flag_counts", "valid_index_counts", "consensus_eligible", "consensus_flags"):
-        np.testing.assert_array_equal(actual[key], expected[key], err_msg=key)  # type: ignore[literal-required]
-        assert actual[key].dtype == expected[key].dtype  # type: ignore[literal-required]
+        np.testing.assert_array_equal(actual[key], expected[key], err_msg=key)
+        assert actual[key].dtype == expected[key].dtype
     assert list(actual["summary"]) == list(expected["summary"])
     for name, statistics in expected["summary"].items():
         assert list(actual["summary"][name]) == list(statistics)
         for field, value in statistics.items():
-            loaded_value = actual["summary"][name][field]  # type: ignore[literal-required]
+            loaded_value = actual["summary"][name][field]
             assert type(loaded_value) is type(value), (name, field)
             assert loaded_value == value or (math.isnan(loaded_value) and math.isnan(value))
 
@@ -141,7 +140,6 @@ def test_complete_screen_result_round_trips(
     assert saved["schema_version"] == 1
     assert saved["respondent_ids"] == respondent_ids
     _assert_same_result(saved["result"], original)
-    # Score-only reuse of the same archive is unchanged.
     scores = load_score_archive(path)
     assert scores["errors"] == original["errors"]
     for name, values in original["scores"].items():
@@ -166,7 +164,6 @@ def test_percentile_ties_survive_round_trip_unlike_fixed_threshold_replay(
     _assert_same_result(restored, original)
     assert restored["threshold_sources"]["longstring"] == "percentile"
     assert not restored["flags"]["longstring"].any()
-    # Replaying recorded cutoffs as explicit thresholds makes them inclusive.
     thresholds = {name: float(restored["thresholds"][name] or 0.0) for name in scores}
     replayed = screen_scores(restored["scores"], thresholds=thresholds)
     assert replayed["threshold_sources"]["longstring"] == "fixed"
@@ -258,7 +255,7 @@ def test_restored_result_is_plottable_without_recomputing(tmp_path: Path) -> Non
     save_screen_archive(path, _mixed_result())
     restored = load_screen_archive(path)["result"]
     for plot in (plot_distributions, plot_flag_counts, plot_flagged_heatmap):
-        figure = plot(restored)  # type: ignore[operator]
+        figure = plot(restored)
         assert isinstance(figure, plt.Figure)
         plt.close(figure)
 
@@ -291,8 +288,6 @@ def _remove(name: str) -> Callable[[dict[str, np.ndarray]], None]:
     return update
 
 
-# Index order in the mixed archive: irv (fixed), longstring (percentile),
-# onset (presence), person_total (percentile); mad is a retained failure.
 CORRUPTIONS: list[tuple[str, Callable[[dict[str, np.ndarray]], None], str]] = [
     ("irv flag", lambda p: _flip_first(p, "flag__irv"), "flags for irv are inconsistent"),
     (
@@ -416,7 +411,7 @@ def test_tampered_screen_archive_is_rejected(
     payload = _archive_payload(valid)
     corrupt(payload)
     tampered = tmp_path / "tampered.npz"
-    np.savez(tampered, **payload)  # type: ignore[arg-type]
+    np.savez(tampered, **payload)
 
     with pytest.raises(ValueError, match=message):
         load_screen_archive(tampered)
@@ -434,7 +429,7 @@ def test_score_only_and_empty_archives_have_actionable_errors(tmp_path: Path) ->
     payload["error_names"] = np.asarray([], dtype=np.str_)
     payload["error_messages"] = np.asarray([], dtype=np.str_)
     empty = tmp_path / "empty.npz"
-    np.savez(empty, **payload)  # type: ignore[arg-type]
+    np.savez(empty, **payload)
     with pytest.raises(ValueError, match="does not contain index scores or failures"):
         load_screen_archive(empty)
 
@@ -457,7 +452,7 @@ def _invalid_result(kind: str) -> object:
     }
     if kind == "not-mapping":
         return [original]
-    return {**original, **changes[kind]}  # type: ignore[dict-item]
+    return {**original, **changes[kind]}
 
 
 @pytest.mark.parametrize(
@@ -497,7 +492,7 @@ def test_public_writer_validates_result_before_touching_destination(
     destination.write_bytes(b"previous complete result")
 
     with pytest.raises(error, match=message):
-        save_screen_archive(destination, _invalid_result(kind), **options)  # type: ignore[arg-type]
+        save_screen_archive(destination, _invalid_result(kind), **options)
 
     assert destination.read_bytes() == b"previous complete result"
     assert list(tmp_path.iterdir()) == [destination]
@@ -513,7 +508,7 @@ def _rewrite(source: Path, target: Path, **members: np.ndarray) -> None:
     """Copy an archive while replacing selected members, as a hand-edited file would."""
     payload = _archive_payload(source)
     payload.update(members)
-    np.savez(target, **payload)  # type: ignore[arg-type]
+    np.savez(target, **payload)
 
 
 @pytest.mark.parametrize("n_respondents", [2**45, 20_000_000])
@@ -533,7 +528,6 @@ def test_all_failed_archive_header_cannot_size_allocations(
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    # The 3-element stored vectors are rejected before any header-sized buffer exists.
     assert peak < 8 * 2**20
 
 
@@ -579,7 +573,7 @@ def test_summary_rates_and_extrema_must_match_restored_scores(
         load_screen_archive(forged)
 
     edited = _mixed_result()
-    edited["summary"]["longstring"] = {**edited["summary"]["longstring"], field: 0.5}  # type: ignore[misc]
+    edited["summary"]["longstring"] = {**edited["summary"]["longstring"], field: 0.5}
     destination = tmp_path / "edited.npz"
     with pytest.raises(ValueError, match=message):
         save_screen_archive(destination, edited)
@@ -614,7 +608,6 @@ def test_summary_means_and_deviations_are_rebuilt_from_scores(tmp_path: Path) ->
 
     _assert_same_result(load_screen_archive(forged)["result"], original)
 
-    # The writer stores the same rebuilt values rather than hand-edited ones.
     edited = _mixed_result()
     edited["summary"]["irv"] = {**edited["summary"]["irv"], "mean": 1e6, "std": -1.0}
     rewritten = tmp_path / "rewritten.npz"
@@ -640,12 +633,11 @@ def test_writer_rejects_settings_outside_the_int64_member_range(
 ) -> None:
     destination = tmp_path / "screening.npz"
     with pytest.raises(ValueError, match=f"{setting} must fit in a 64-bit signed integer"):
-        save_screen_archive(destination, {**_mixed_result(), setting: value})  # type: ignore[misc]
+        save_screen_archive(destination, {**_mixed_result(), setting: value})
     assert not destination.exists()
 
 
 def test_largest_int64_min_flags_round_trips(tmp_path: Path) -> None:
-    # screen() bounds min_flags only from below, so the int64 limit is a valid result.
     original = screen_scores({"irv": [0.1, 0.5, 0.9]}, min_flags=2**63 - 1)
     path = tmp_path / "screening.npz"
     save_screen_archive(path, original)
@@ -683,7 +675,6 @@ def test_loaded_decisions_are_canonical_booleans(tmp_path: Path) -> None:
     valid = tmp_path / "valid.npz"
     save_screen_archive(valid, _mixed_result())
     payload = _archive_payload(valid)
-    # A Boolean byte of 2 compares as True, so it passes the decision checks.
     forged_members = {
         name: (payload[name].view(np.uint8) * 2).view(np.bool_)
         for name in ("flag__irv", "consensus_eligible", "consensus_flags")

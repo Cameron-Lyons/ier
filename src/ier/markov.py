@@ -16,21 +16,12 @@ from typing import Any
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._response_sequences import sequence_batches, true_run_lengths
 from ier._summary import calculate_summary_stats
 from ier._validation import MatrixLike, validate_matrix_input
 
 _MAX_DENSE_STATES = 64
-# Dense tables cost a state square per row; sorting a row of k items costs about
-# k log2 k steps. Up to 64 states, sort only once the square exceeds this many
-# cells per sort step. On an AVX2 machine, sorting overtook dense tables at about
-# 0.2-0.4 cells per step with NumPy 2's vectorized sorts and 0.55-1.3 with NumPy
-# 1.26's scalar sorts. At these constants, sorting measured 10-45% faster at the
-# boundary (about even only for 3-5 items with NumPy 2), with or without missing
-# responses. Rows of at least 843 items (NumPy 2) or 327 items (NumPy 1.x) keep
-# dense tables for every state count up to 64. Faster sorts, such as NumPy 1.26
-# with AVX-512, only widen the margin.
 _DENSE_CELLS_PER_SORT_STEP = 0.5 if np.lib.NumpyVersion(np.__version__) >= "2.0.0" else 1.5
 _TRANSITION_BATCH_WORKSPACE_BYTES = 64 * 1024 * 1024
 
@@ -69,8 +60,6 @@ def markov(
         if block.shape[1] < 2:
             continue
         if counts is not None:
-            # Compaction owns this block. Reuse an observed category for padding;
-            # counts exclude padded transitions without adding a synthetic state.
             first_value = block[np.flatnonzero(counts)[0], 0]
             np.copyto(block, first_value, where=np.isnan(block))
         result[start:stop] = _markov_complete(block, counts=counts)
@@ -115,7 +104,6 @@ def _encode_states(x: np.ndarray) -> tuple[np.ndarray, int]:
     integral = x.dtype.kind in "iu"
     span = float("inf")
     if integral:
-        # Keep integer labels exact, including neighboring values beyond 2**53.
         span = int(maximum) - int(minimum)
     elif x.dtype.kind == "f" and np.isfinite(minimum) and np.isfinite(maximum):
         span = float(maximum) - float(minimum)
@@ -126,7 +114,6 @@ def _encode_states(x: np.ndarray) -> tuple[np.ndarray, int]:
         present = np.bincount(encoded.ravel(), minlength=int(span) + 1) > 0
         n_states = int(np.count_nonzero(present))
         if n_states != len(present):
-            # Empty categories need no rows or columns in the transition table.
             mapping = np.cumsum(present, dtype=np.intp) - 1
             np.take(mapping, encoded, out=encoded)
         return encoded, n_states
@@ -168,14 +155,11 @@ def _transition_entropies_from_codes(
     """
     n_rows, n_items = codes.shape
     from_ids = codes[:, :-1].astype(np.int64)
-    # Codes are bounded by the block size, so every pair ID fits in 64 bits.
     pair_ids = np.multiply(codes[:, :-1], n_categories, dtype=np.int64)
     pair_ids += codes[:, 1:]
     if counts is None:
         totals = np.full(n_rows, n_items - 1, dtype=np.intp)
     else:
-        # Distinct sentinels above every pair ID form singleton runs, and
-        # 1 * log2(1) = 0, so padded transitions contribute nothing.
         positions = np.arange(n_items - 1, dtype=np.int64)
         padded = positions >= counts[:, None] - 1
         sentinels = n_categories * n_categories + positions
@@ -197,7 +181,6 @@ def _sum_xlogx_multiplicities(ids: np.ndarray) -> np.ndarray:
     run_ends = np.empty(ordered.shape, dtype=bool)
     np.not_equal(ordered[:, 1:], ordered[:, :-1], out=run_ends[:, :-1])
     run_ends[:, -1] = True
-    # Each sorted position stores the length of the run of equal IDs ending there.
     lengths = np.empty(ordered.shape, dtype=np.min_scalar_type(width))
     lengths[:, 0] = 1
     np.add(true_run_lengths(~run_ends[:, :-1]), 1, out=lengths[:, 1:], dtype=lengths.dtype)
@@ -237,7 +220,12 @@ def markov_flag(
     """
     scores = markov(x, na_rm=na_rm)
 
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["markov"],
+    )
 
     return scores, flags
 

@@ -101,7 +101,6 @@ def _scaled_subnormal_moment_rows(
     upper = np.max(values, axis=1, where=observed, initial=-np.inf)
     varying = lower < upper
     if repair_mean:
-        # An extended-precision constant can have a mean below float64 range.
         varying |= (lower == upper) & (lower != 0) & (means[positions] == 0)
     varying &= np.isfinite(lower) & np.isfinite(upper)
     if not np.any(varying):
@@ -142,7 +141,6 @@ def _row_median_block(x: np.ndarray, *, ignore_nan: bool) -> np.ndarray:
         if width < 128:
             values.sort(axis=1)
         else:
-            # One partition avoids the slower multiple-position selection path.
             values.partition(middle, axis=1)
         if width % 2:
             medians[available] = values[:, middle]
@@ -155,8 +153,6 @@ def _row_median_block(x: np.ndarray, *, ignore_nan: bool) -> np.ndarray:
     del missing
     if not np.any(counts):
         return medians
-    # Sorting places NaNs after all observations, including positive infinity.
-    # One owned buffer avoids masked-array sorting and its additional copies.
     values = np.array(x, copy=True, order="C")
     values.sort(axis=1)
     rows = np.arange(len(x))
@@ -175,14 +171,12 @@ def _median_midpoints(lower: np.ndarray, upper: np.ndarray) -> np.ndarray:
     with np.errstate(over="ignore", invalid="ignore", under="ignore"):
         result: np.ndarray = (left + right) * 0.5
         overflow = np.isinf(result) & np.isfinite(left) & np.isfinite(right)
-        # Add before halving ordinary values to preserve subnormal midpoints.
         result[overflow] = left[overflow] * 0.5 + right[overflow] * 0.5
     if lower.dtype.kind in "iu" and lower.dtype.itemsize == 8:
         large = upper > 2**53
         if lower.dtype.kind == "i":
             large |= lower < -(2**53)
         if np.any(large):
-            # Preserve integer cancellation and round only the final midpoint.
             result[large] = np.fromiter(
                 ((int(a) + int(b)) / 2 for a, b in zip(lower[large], upper[large], strict=True)),
                 dtype=float,
@@ -236,7 +230,6 @@ def _row_mean_counts_block(
                 dtype=float,
             )
         except FloatingPointError:
-            # Ordinary NaNs and input infinities do not require an overflow scan.
             overflowed = True
             with np.errstate(over="ignore"):
                 means = np.sum(x, axis=-1, dtype=float, where=valid if valid is not None else True)
@@ -259,8 +252,6 @@ def _integer_reduction_parameters(x: np.ndarray) -> tuple[np.ndarray | None, boo
     if x.dtype.itemsize < 8:
         limits = np.iinfo(x.dtype)
         return None, limits.max <= exact_limit and limits.min >= -exact_limit
-    # Scalar reductions reject ordinary categorical blocks without allocating
-    # per-row minima, maxima, or flags. Only exceptional blocks need those arrays.
     upper = int(np.max(x))
     lower = 0 if x.dtype.kind == "u" else int(np.min(x))
     if upper <= 2**53 and lower >= -(2**53):
@@ -280,8 +271,6 @@ def _integer_totals(x: np.ndarray, *, axis: int = -1) -> np.ndarray:
     """Sum 64-bit integer observations exactly with bounded native workspaces."""
     x = np.asarray(x, dtype=np.uint64 if x.dtype.kind == "u" else np.int64)
     if x.shape[axis] <= 2**31:
-        # Each 32-bit part has a safe signed 64-bit total for these row lengths.
-        # Only the reduced totals need Python integers, rather than every cell.
         high = np.sum(x >> 32, axis=axis, dtype=np.int64)
         low = np.sum(x & (2**32 - 1), axis=axis, dtype=np.int64)
         totals: np.ndarray = high.astype(object) * 2**32 + low.astype(object)
@@ -321,7 +310,6 @@ def _integer_offsets(
             initial=np.iinfo(x.dtype).max,
         )
     lower = minima.astype(np.uint64)
-    # Modular unsigned subtraction also handles the full signed 64-bit range.
     offsets: np.ndarray = (x.astype(np.uint64) - lower[..., np.newaxis]).astype(float)
     if valid is not None:
         np.copyto(offsets, np.nan, where=~valid)
@@ -340,7 +328,6 @@ def _row_mean_std_counts_block(
     )
     usable = np.isfinite(means)
     if np.count_nonzero(usable) < means.size / 2:
-        # When most rows are unavailable, only center the remaining responses.
         deviations = np.full(means.shape, np.nan)
         if np.any(usable):
             means[usable], deviations[usable], _ = _row_mean_std_counts_block(
@@ -382,7 +369,6 @@ def _unstable_moments(
         unstable[zero] = np.any(centered[zero] != 0, axis=-1)
     if means is not None:
         with np.errstate(over="ignore", invalid="ignore", under="ignore"):
-            # Compare squared quantities without another square-root allocation.
             threshold = (means * np.finfo(float).eps) * means * counts
             unstable |= (squares > 0) & (squares < threshold)
     return unstable
@@ -431,19 +417,15 @@ def _repair_scaled_moments(
         lower = np.min(values, axis=-1, where=valid, initial=np.inf)
         upper = np.max(values, axis=-1, where=valid, initial=-np.inf)
         close = ((lower > 0) & (upper <= 2 * lower)) | ((upper < 0) & (lower >= 2 * upper))
-        # Only shift nearby observations: otherwise reconstructing a small mean
-        # from a large anchor could discard cancellation between opposite signs.
         anchors = np.where(close, values[np.arange(len(values)), first], 0.0)
         values -= anchors[:, np.newaxis]
         offsets = np.sum(values, axis=-1, where=valid) / counts
         scaled_means = anchors + offsets
-        # Rounding must not move a finite mean outside its observed range.
         np.clip(scaled_means, lower, upper, out=scaled_means)
         means.flat[positions] = np.ldexp(scaled_means, exponents)
         if deviations is not None:
             values -= offsets[:, np.newaxis]
             np.copyto(values, 0.0, where=~valid)
             scaled_deviations = np.sqrt(np.einsum("ij,ij->i", values, values) / counts)
-            # Population deviation cannot exceed the largest observed magnitude.
             np.minimum(scaled_deviations, np.maximum(-lower, upper), out=scaled_deviations)
             deviations.flat[positions] = np.ldexp(scaled_deviations, exponents)

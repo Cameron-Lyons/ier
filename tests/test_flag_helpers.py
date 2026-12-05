@@ -16,7 +16,6 @@ from ier._registry import INDEX_REGISTRY
 
 FlagHelper = Callable[..., tuple[np.ndarray, np.ndarray]]
 
-# Registry name, helper, and the helper's defining module.
 _HELPERS: list[tuple[str, FlagHelper, str]] = [
     ("psychsyn", ier.psychsyn_flag, "ier.psychsyn"),
     ("psychant", ier.psychant_flag, "ier.psychsyn"),
@@ -28,7 +27,6 @@ _HELPERS: list[tuple[str, FlagHelper, str]] = [
     ("longstring_pattern", ier.longstring_pattern_flag, "ier.longstring"),
 ]
 _IDS = [name for name, _, _ in _HELPERS]
-# Run-length indices score a respondent without observed responses 0, not NaN.
 _RUN_LENGTHS = {"longstring", "longstring_pattern"}
 _NAN_WHEN_MISSING = [helper for helper in _HELPERS if helper[0] not in _RUN_LENGTHS]
 
@@ -158,7 +156,6 @@ def test_scorer_options_pass_through(
 def test_response_style_helpers_lead_with_scorer_parameters(
     helper: FlagHelper, scorer: Callable[..., np.ndarray]
 ) -> None:
-    # Like acquiescence_flag(): scorer options first, in the scorer's order.
     helper_params = list(inspect.signature(helper).parameters.values())
     scorer_params = list(inspect.signature(scorer).parameters.values())
     assert [param.name for param in helper_params] == [
@@ -172,7 +169,6 @@ def test_response_style_helpers_lead_with_scorer_parameters(
 
 
 def test_positional_scale_bounds_match_the_scorers() -> None:
-    # Nobody chose an endpoint of the 1-5 scale, so no extreme responders exist.
     x = np.array(
         [
             [2, 4, 2, 4, 2, 4],
@@ -188,7 +184,6 @@ def test_positional_scale_bounds_match_the_scorers() -> None:
     np.testing.assert_array_equal(scores, np.zeros(len(x)))
     assert not flags.any()
 
-    # Nobody chose 5, so inferred bounds would put the midpoint at 2.5 instead of 3.
     y = np.array([[3, 3, 3, 3], [1, 2, 3, 4], [2, 2, 1, 4], [4, 3, 3, 1]], dtype=float)
     scores, flags = ier.midpoint_responding_flag(y, 1, 5, 0.0, 0.75)
     np.testing.assert_array_equal(scores, ier.midpoint_responding(y, 1, 5))
@@ -224,7 +219,6 @@ def test_new_helpers_and_psychsyn_tools_are_exported() -> None:
 def test_irv_threshold_includes_tied_straightliners() -> None:
     data = _responses()
     scores, flags = ier.irv_flag(data, threshold=0.0)
-    # Rows 20-24 straight-line, so their IRV equals the cutoff exactly.
     np.testing.assert_array_equal(scores[20:25], 0.0)
     np.testing.assert_array_equal(flags, scores <= 0.0)
     assert flags[20:25].all()
@@ -252,7 +246,6 @@ def test_run_length_thresholds_include_ties_and_score_empty_rows_zero() -> None:
         ),
         (
             "evenodd",
-            # Six factors keep the 5th percentile above the tied -1 clamp.
             partial(ier.evenodd_flag, factors=[2] * 6, method="halves"),
             IndexOptions(evenodd_factors=[2] * 6, evenodd_method="halves"),
         ),
@@ -272,7 +265,6 @@ def test_configured_helpers_match_screen(
 
 
 def test_evenodd_flag_skips_unavailable_halves() -> None:
-    # Straight-lined half means do not vary, so classic even-odd is unavailable.
     data = _responses()
     scores, flags = ier.evenodd_flag(data, [3, 3, 3, 3], threshold=1.0, method="halves")
     assert np.isnan(scores[20:25]).all() and not flags[20:25].any()
@@ -280,7 +272,6 @@ def test_evenodd_flag_skips_unavailable_halves() -> None:
 
 
 def test_every_registry_index_has_a_standalone_flag() -> None:
-    # mahad(flag=True) applies the chi-squared, IQR, or z-score outlier rules instead.
     helpers = {
         "avgstr": "longstring_flag",
         "mahad": None,

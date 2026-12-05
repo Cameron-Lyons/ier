@@ -1,4 +1,4 @@
-# Index Catalog
+# Index catalog
 
 Registry-backed indices can be selected in `screen()` / `composite()`. Response-time
 helpers use a different input domain and are listed separately.
@@ -32,13 +32,13 @@ text, JSON, and CSV layouts.
 | Name | Construct | Flag when | Screen default | Composite | Extra config |
 |------|-----------|-----------|----------------|-----------|--------------|
 | `irv` | Intra-individual response variability | low | yes | yes | optional `irv_num_split` / `irv_split_points` |
-| `longstring` | Max consecutive identical responses | high | yes | yes | — |
+| `longstring` | Max consecutive identical responses | high | yes | yes | - |
 | `longstring_pattern` | Repeating response patterns | high | yes | yes | `longstring_max_pattern_length` |
-| `mahad` | Mahalanobis distance (multivariate outlier) | high | yes | yes | — |
+| `mahad` | Mahalanobis distance (multivariate outlier) | high | yes | yes | - |
 | `psychsyn` | Psychometric synonym consistency | low | yes | yes | `psychsyn_critval`, `psychsyn_item_correlations` |
 | `psychant` | Psychometric antonym consistency | high | no | yes | `psychant_critval`, `psychsyn_item_correlations` |
-| `person_total` | Agreement with the sample item profile | low* | yes | yes | — |
-| `markov` | Transition entropy | low | yes | yes | — |
+| `person_total` | Agreement with the sample item profile | low* | yes | yes | - |
+| `markov` | Transition entropy | low | yes | yes | - |
 | `missing_rate` | Missing-response proportion | high | no | yes | optional item subset / applicability mask |
 | `u3_poly` | Proportion of extreme responses (not PerFit's U3; see `u3poly_fit`) | high | yes | no | `scale_min` / `scale_max` |
 | `midpoint` | Midpoint responding | high | yes | no | `scale_min` / `scale_max`, `midpoint_tolerance` |
@@ -52,7 +52,7 @@ text, JSON, and CSV layouts.
 | `semantic_syn` | Predefined synonym consistency | low | no | yes | `semantic_item_pairs` |
 | `semantic_ant` | Predefined antonym consistency | low | no | yes | `semantic_item_pairs`, optional scale bounds |
 | `infrequency` | Failed attention / bogus items | high | no | yes | item indices, expected responses or acceptable ranges, missing policy |
-| `avgstr` | Mean length of identical-response runs | high | no | yes | — |
+| `avgstr` | Mean length of identical-response runs | high | no | yes | - |
 | `autocorrelation` | Strongest lagged autocorrelation (cyclic patterns) | high | no | yes | `autocorrelation_max_lag`, `autocorrelation_min_lag`, `autocorrelation_statistic` |
 | `gpoly` | Normalized polytomous Guttman errors over item steps (PerFit `Gnormed.poly`) | high | no | yes | optional `person_fit_ncat`, `scale_min` / `scale_max` |
 | `u3poly_fit` | Polytomous U3 person fit over item steps (PerFit `U3poly`) | high | no | yes | optional `person_fit_ncat`, `scale_min` / `scale_max` |
@@ -62,7 +62,7 @@ text, JSON, and CSV layouts.
 profile under the default low-direction percentile rule.
 
 `irv(..., split=True)` averages population standard deviations across consecutive
-sections, giving each section equal weight. Automatic splits distribute extra
+sections with equal weight for each section. Automatic splits distribute extra
 items to the earliest sections and ignore empty sections when `num_split` exceeds
 the item count. `num_split` must be a positive integer, including NumPy integer
 scalars. Custom `split_points` must be strictly increasing integer positions
@@ -101,11 +101,11 @@ With `factors=` (`IndexOptions.reliability_factors`, CLI
 two halves of `size // 2` items, as in resampled individual reliability (Curran,
 2016; Huang et al., 2012). A respondent's two vectors of scale half means are
 correlated across scales, valid correlations are averaged over resamples, and
-the Spearman–Brown correction `2r / (1 + r)` is applied and clamped below at -1.
+the Spearman-Brown correction `2r / (1 + r)` is applied and clamped below at -1.
 Half means are exact or rounded only once, as in `evenodd`, so a split whose half
 means do not vary is unusable rather than scored from rounding noise.
 A respondent whose responses are integers, the usual survey case, is scored from
-their exact half means: each is scaled to an integer by a common multiple `L` of
+their exact half means. Each half mean is scaled to an integer by a common multiple `L` of
 the possible half sizes (their least common multiple for a complete respondent,
 and that of 1 to the largest half size for one with missing responses), and many
 resamples are correlated at once from exact moments, so only the final square
@@ -123,14 +123,14 @@ exact half means while the rounded ones can differ by up to about 1e-9.
 At least two scales are required, single-item scales contribute no halves, and
 respondents with fewer than two complete half-mean pairs in every resample
 receive `NaN`. This scale-aware form is recommended whenever the scale structure
-is known: in a simulated six-scale survey it separates uniform random responders
+is known. In a simulated six-scale survey it separates uniform random responders
 from attentive respondents with an AUC near 0.99, where the legacy form is near
 chance.
 
 Without `factors`, the legacy form correlates randomly paired items across the
 whole questionnaire. Items of one scale share a trait level, so these
 correlations carry little signal for attentive respondents. It averages valid
-split correlations and applies the Spearman–Brown correction. Corrected values
+split correlations and applies the Spearman-Brown correction. Corrected values
 can be below -1 and are at most 1. Respondents without any valid split, or with
 a mean split correlation of exactly -1, receive `NaN`. In both forms, screening
 and composites treat unavailable scores as unavailable, and the standalone
@@ -145,11 +145,11 @@ CLI `--evenodd-method`). `method="halves"` is the classic even-odd index
 is split into the mean of its odd-position items and the mean of its
 even-position items, ignoring missing responses. The two vectors of factor half
 means are correlated within each respondent across the factors where both halves
-are available, and the correlation is Spearman–Brown corrected and clamped below
+are available, and the correlation is Spearman-Brown corrected and clamped below
 at -1. Higher scores mean more consistent responding, so the score equals
 `-careless::evenodd`. Each half mean is its exact mean rounded once, as R's
 extended-precision `mean()` computes it, so half means with equal exact values are
-identical: a respondent whose decimal-valued half means do not vary is unavailable,
+identical. A respondent whose decimal-valued half means do not vary is unavailable,
 as in careless, rather than scored from rounding noise. In simulated comparisons the
 only remaining differences from careless, below 1e-7, are respondents whose half
 means vary only in their last binary digit; there R's long-double `cor()` keeps
@@ -175,8 +175,8 @@ or `ht`, which assume all items are keyed in the same direction (the indices
 whose `uses_keyed_responses` catalog field is true). It returns a copy in which
 each selected response `v` becomes `scale_min + scale_max - v`, inferring missing
 bounds from the observed minimum and maximum of the whole matrix. Integer and Boolean responses
-with integral bounds are recoded exactly in an integer dtype: the input dtype when
-it holds both bounds, otherwise the smallest integer dtype that holds the input
+with integral bounds are recoded exactly in an integer dtype, using the input dtype when
+it holds both bounds and otherwise the smallest integer dtype that holds the input
 dtype's range and both bounds. Unsigned 64-bit responses with a negative bound have
 no such dtype; they, integer responses with a non-integral bound, and other inputs
 return float64 with each exact reflection rounded once, including integer responses
@@ -184,7 +184,7 @@ beyond `2**53` and bounds near the float64 limit. Responses outside the bounds
 raise `ValueError`, which catches mistyped bounds. The comparison is exact, so a
 float16 or float32 response cannot pass a bound it equals only after rounding.
 Missing responses stay `NaN`. Apart from converting non-array input, the returned
-copy is the only full-size allocation: the selected columns are checked and
+copy is the only full-size allocation. The selected columns are checked and
 recoded in row batches of a few megabytes. Keep the responses as presented for
 sequence and response-style indices such as `longstring`, `markov`, `irv`, `onset`, and
 `acquiescence`, because recoding changes the response sequence they measure.
@@ -199,7 +199,7 @@ correlations and cannot supply pairs, even at a zero cutoff. The
 `--psychsyn-item-correlations`) sets the missing-data policy for `psychsyn`,
 `psychant`, `psychsyn_critval()`, and `psychsyn_summary()`:
 
-- `"complete"` (the default) follows `np.corrcoef`: an item with any missing
+- `"complete"` (the default) follows `np.corrcoef`, where an item with any missing
   response is undefined. With scattered missingness nearly every item has a gap,
   so few or no pairs are found and scores are typically all `NaN`.
 - `"pairwise"` correlates each item pair over the respondents who answered both,
@@ -214,12 +214,12 @@ Use `"pairwise"` for data with missing responses. At least two selected pairs
 the score is `NaN` and remains unavailable in screening and composites.
 Diagnostics count a single selected or answered pair. `resample_na` and
 `random_seed` are accepted for compatibility with `careless::psychsyn` but have
-no effect on scores: complete discovery selects only fully observed items,
+no effect on scores. Complete discovery selects only fully observed items,
 pairwise mode leaves respondents with fewer than two answered pairs unavailable,
 and a respondent whose answered pairs have zero within-pair variance scores 0.0
 where careless returns `NA`. `na_rm` therefore does not change `psychsyn` or
 `psychant` scores in `screen()` and `composite()`. Cutoffs must be finite real
-numbers; `psychsyn_critval()` additionally requires a nonnegative minimum magnitude.
+numbers; `psychsyn_critval()` also requires a nonnegative minimum magnitude.
 Item discovery preserves correlations at very large or small finite scales and
 for nearly constant items with representable variation. In pairwise mode this
 includes extreme or outlying responses outside a pair's shared respondents.
@@ -307,7 +307,7 @@ matrices. The standalone `longstring()` helper analyzes text strings only and
 rejects numeric or multidimensional arrays.
 
 The opt-in `avgstr` index scores the average length of uninterrupted identical
-runs, `longstring_scores(x, avg=True)`: observed responses divided by the number
+runs, `longstring_scores(x, avg=True)`, computed as observed responses divided by the number
 of runs, matching `mean(rle(x)$lengths)` from `careless::longstring(avg = TRUE)`.
 Curran (2016) recommends it beside `longstring` because repeated short runs raise
 the average even when no single run is long. Higher values are flagged.
@@ -335,7 +335,7 @@ well as noise grows. Items must be in presentation order and on one response
 scale; keep reverse-worded items as presented.
 
 The default `max_lag=10` deliberately departs from the R default of `J - 3`
-lags: long lags pair few responses, and their noisy correlations dilute the
+lags. Long lags pair few responses, and their noisy correlations dilute the
 signal of short cycles. In a simulated 40-item survey with 1,000 attentive and
 150 careless zigzag, seesaw, and cycle responders whose responses were 20%
 randomly perturbed, `max_abs` separated the groups with an AUC of 0.96 at
@@ -357,7 +357,7 @@ containing infinite responses are unavailable. `return_lags=True` also returns
 the lag with the largest absolute correlation, with ties going to the smallest
 lag. Exact ties can differ by floating-point rounding, so correlations within a
 relative `2**-42` of 1 score exactly 1 and lags within that tolerance of the
-largest correlation count as tied: a perfect 1-2-3-4-5-4-3-2 zigzag reports lag
+largest correlation count as tied. A perfect 1-2-3-4-5-4-3-2 zigzag reports lag
 4, not 8. Registry scoring uses `IndexOptions.autocorrelation_max_lag`,
 `IndexOptions.autocorrelation_min_lag`, and
 `IndexOptions.autocorrelation_statistic`, and the CLI accepts
@@ -437,9 +437,9 @@ tail (default 5th percentile).
 
 In five simulated samples of 1,000 graded-response-model respondents and 100
 uniform random responders on 30 five-category items, normalized `gpoly`
-separated the groups with AUCs of 0.93–0.99, raw counts 0.97–0.99, and `u3poly`
-0.92–0.98. On 20 two-parameter logistic items, `ht` reached 0.98–1.00, beside
-0.98–1.00 for `lz`.
+separated the groups with AUCs of 0.93 to 0.99, raw counts 0.97 to 0.99, and `u3poly`
+0.92 to 0.98. On 20 two-parameter logistic items, `ht` reached 0.98 to 1.00, beside
+0.98 to 1.00 for `lz`.
 
 `lz` dichotomizes polytomous responses at the observed midpoint and, without
 calibrated parameters, estimates item difficulties, discriminations, and person
@@ -449,7 +449,7 @@ is steadier for short scales and small samples; the default `"2pl"` estimates
 them. Pass calibrated `difficulty`, `discrimination`, and `theta` vectors to
 `lz()` or `lz_flag()` directly.
 
-`u3_poly` is unrelated to PerFit's U3 despite its name: it is the proportion of
+`u3_poly` is unrelated to PerFit's U3 despite its name. It is the proportion of
 extreme (endpoint) responses, a response-style index. Use `u3poly()` or the
 registry's `u3poly_fit` for the person-fit statistic.
 
@@ -492,7 +492,7 @@ flagged. The CLI exposes fixed subsets through `--missing-item-indices` and
 respondent-specific masks through `--missing-applicable-mask PATH`.
 
 `infrequency` preserves its historical missing-response behavior with
-`missing="pass"`: unanswered checks do not count as failures and remain in a
+`missing="pass"`, where unanswered checks do not count as failures and remain in a
 proportion denominator. Choose `"fail"` for conservative scoring, `"omit"` for
 available-case proportions, or `"propagate"` to require complete attention-check
 data. Configure registry scoring with `IndexOptions.infrequency_missing` and the
@@ -501,7 +501,7 @@ either counts or proportions.
 
 Instructed items ("select Strongly Agree") have one correct answer, supplied
 through `expected_responses`. Bogus and infrequency items (Meade & Craig, 2012)
-usually accept several answers: both disagreement categories
+usually accept several answers. Both disagreement categories
 are correct for "I have been to every country in the world", and only agreement
 indicates inattention. Self-reported diligence or "use my data" items likewise
 accept a band of ratings. Supply one inclusive `(low, high)` range per item
@@ -540,7 +540,7 @@ lower end as `:-1` and attach values that begin with a minus sign with `=`:
 Consistency and person-fit indices assume that every item is keyed in the same
 direction, so reverse-worded items must be recoded before scoring. Sequence and
 response-style indices measure the responses as presented, and recoding would
-distort them: after recoding, a straight-liner no longer gives identical answers
+distort them. After recoding, a straight-liner no longer gives identical answers
 and a respondent who agrees with every item no longer looks acquiescent. In a
 simulated survey of six eight-item scales with a third of the items
 reverse-worded, the classic even-odd index (`method="halves"`) separated 100
@@ -606,7 +606,7 @@ usually the input dtype for integer responses. On a 50,000 × 60 float64 survey
 24 MB higher with the option than without it. Without a keyed index the option
 is ignored, like other index-specific options.
 
-## Response-time indices (standalone — not in the registry)
+## Response-time indices (standalone, not in the registry)
 
 These helpers take **timing matrices** (durations), not item-response matrices.
 They are intentionally excluded from `screen()` / `composite()` so item scores
@@ -629,7 +629,7 @@ respondents. Middle pairs preserve finite medians at very large or small scales;
 before rounding the result to a float.
 
 Response-time coefficients of variation preserve dimensionless ratios even for
-varying subnormal observations, avoiding a zero or undefined result caused only
+varying subnormal observations. This avoids a zero or undefined result caused only
 by separately rounding the mean and standard deviation. Positive constant rows
 still have zero variation; zero means and unavailable observations retain their
 documented arithmetic behavior.
@@ -725,7 +725,7 @@ flag available scores) and rejects archives whose flags, counts, consensus
 decisions, summary counts, flag rates, or score minima and maxima disagree.
 Summary means and standard deviations are rebuilt from the restored scores, so
 a loaded summary always describes the loaded scores. Reload the archive to keep
-the original decisions: passing `restored["thresholds"]` back to
+the original decisions. Passing `restored["thresholds"]` back to
 `screen_scores(thresholds=...)` turns percentile cutoffs into inclusive fixed
 thresholds and flags tied scores.
 Use `load_score_archive()` when only the raw scores are needed for new cutoffs.
@@ -742,7 +742,7 @@ Requires `insufficient-effort[plot]`:
 - `mahad_qqplot(...)`
 
 Distribution panels draw each applied cutoff as a dashed line and shade the tail
-that index flags: left of the cutoff for low-direction indices and right of it
+that index flags, left of the cutoff for low-direction indices and right of it
 for high-direction indices. Panel titles report flagged counts. Presence-flagged
 onset and indices without any available scores have no cutoff line, and
 unregistered score names get a line without shading. Pass
@@ -761,8 +761,8 @@ of them are unavailable, so a single flag among 100,000 respondents stays
 visible. Pass `max_rows=None` for one row per respondent, or `order="flag_count"`
 to sort respondents by descending flag count first so flagged respondents
 cluster at the top. In a local Agg comparison, a 1,000,000-respondent,
-11-index heatmap rendered in 0.15–0.42 s instead of 1.7–2.2 s, and showed
-610–660 flagged pixel rows per index instead of 0–4. Flag-count charts aggregate
+11-index heatmap rendered in 0.15 to 0.42 s instead of 1.7 to 2.2 s, and showed
+610 to 660 flagged pixel rows per index instead of 0 to 4. Flag-count charts aggregate
 respondents in a single pass and retain bins for every selected index.
 
 `plot_index_agreement()` draws `index_agreement()` with fixed color limits:

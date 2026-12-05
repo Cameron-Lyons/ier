@@ -97,8 +97,6 @@ def test_complete_case_workspaces_do_not_copy_the_input(missing: bool) -> None:
             peak = tracemalloc.get_traced_memory()[1]
         finally:
             tracemalloc.stop()
-    # The output, row mask, covariance, and bounded workspaces fit well below
-    # even one complete-case response copy at this shape and batch size.
     assert peak < data.nbytes / 2
 
 
@@ -109,8 +107,6 @@ def normal_responses() -> np.ndarray:
 
 @pytest.mark.parametrize("method", ["chi2", "iqr", "zscore"])
 def test_flags_only_unusually_large_distances(normal_responses: np.ndarray, method: str) -> None:
-    # With many items, distances concentrate away from zero; a lower fence would
-    # flag the most typical respondents.
     distances, flags = mahad(normal_responses, flag=True, method=method)
     assert flags.any()
     assert np.all(distances[flags] > np.median(distances))

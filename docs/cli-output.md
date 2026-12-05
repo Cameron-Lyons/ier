@@ -1,4 +1,4 @@
-# CLI Output Formats
+# CLI output formats
 
 The scoring and saved-score commands support human-readable summaries, interoperable text
 formats, and lossless NumPy archives:
@@ -294,7 +294,7 @@ original timing matrix or refits a mixture. Direct metrics, consistency, and
 effort use the low tail; mixture probabilities use the high tail. Choose either
 `--threshold` for an inclusive fixed cutoff or `--percentile` for a strict
 sample-percentile cutoff that excludes ties. Effort is the exception to the
-inclusive fixed rule: a fixed RTE cutoff must lie between 0 and 1 and flags
+inclusive fixed rule. A fixed RTE cutoff must lie between 0 and 1 and flags
 scores strictly below it, on both timing commands. These options are mutually
 exclusive on both timing commands.
 

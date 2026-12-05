@@ -52,7 +52,6 @@ def test_one_selected_pair_is_insufficient_for_a_respondent_correlation(
     scorer = psychant if anto else psychsyn
     scores, counts = scorer(data, diag=True, resample_na=resample)
     assert np.isnan(scores).all()
-    # Diagnostics count observed pairs, even when they cannot support a correlation.
     np.testing.assert_array_equal(counts, np.ones(5))
 
 
@@ -97,9 +96,9 @@ def test_missing_scores_remain_unavailable_in_workflows_and_summary(
 def test_cutoffs_must_be_finite_real_numbers(value: object) -> None:
     data = [[1, 2, 3], [2, 3, 4], [3, 4, 5]]
     with pytest.raises(ValueError, match="critval.*finite"):
-        psychsyn(data, critval=value)  # type: ignore[arg-type]
+        psychsyn(data, critval=value)
     with pytest.raises(ValueError, match="min_correlation.*finite"):
-        psychsyn_critval(data, min_correlation=value)  # type: ignore[arg-type]
+        psychsyn_critval(data, min_correlation=value)
 
 
 def test_cutoffs_accept_numpy_numbers_and_discovery_requires_nonnegative_magnitude() -> None:
@@ -119,7 +118,7 @@ def test_selected_pairs_preserve_the_missing_response_policy(layout: str) -> Non
     data[0] = np.nan
     data[1, 0] = np.nan
     data[2, 1] = np.inf
-    data[3, 5] = np.nan  # An unselected item must not invalidate this row.
+    data[3, 5] = np.nan
     data[4] = 3
     data = data[::-1] if layout == "strided" else np.array(data, order=layout)
     original = data.copy()
@@ -146,8 +145,8 @@ def test_selected_pairs_preserve_the_missing_response_policy(layout: str) -> Non
 @pytest.mark.parametrize("pairwise", [False, True])
 def test_pair_scoring_never_scans_the_full_input_for_finiteness(pairwise: bool) -> None:
     data = np.random.default_rng(13).normal(size=(50, 17))
-    data[0, 15] = np.nan  # Not selected for scoring.
-    data[1, 2] = np.nan  # Selected, so pairwise scoring counts the answered pairs.
+    data[0, 15] = np.nan
+    data[1, 2] = np.nan
     pairs = np.array([[0, 1], [2, 3], [4, 5]])
     with (
         patch("ier.psychsyn._PSYCHSYN_BATCH_ELEMENTS", 100),
@@ -247,7 +246,7 @@ def test_pairwise_batches_match_the_answered_pair_oracle(layout: str) -> None:
     data = rng.normal(size=(23, 7))
     data[rng.random(data.shape) < 0.25] = np.nan
     data[0] = np.nan
-    data[1, 0:3] = [0.5, -0.5, np.inf]  # Infinite responses leave a row unavailable.
+    data[1, 0:3] = [0.5, -0.5, np.inf]
     data[4] = 3
     data = data[::-1] if layout == "strided" else np.array(data, order=layout)
     original = data.copy()
@@ -294,8 +293,6 @@ def test_resampling_never_invents_scores_for_unanswered_pairwise_rows() -> None:
         data, diag=True, resample_na=True, random_seed=3, item_correlations="pairwise"
     )
 
-    # Respondents without two answered pairs supplied nothing to resample, so
-    # they stay unavailable, as in careless; answered rows are unchanged.
     np.testing.assert_array_equal(resampled, plain)
     np.testing.assert_array_equal(resampled_counts, plain_counts)
     result = screen(
@@ -331,10 +328,10 @@ def test_antonym_and_cutoff_helpers_accept_pairwise_correlations() -> None:
 def test_item_correlations_must_name_a_mode(mode: object) -> None:
     data = [[1, 2, 3], [2, 3, 4], [3, 4, 6], [5, 5, 5]]
     calls = [
-        lambda: psychsyn(data, item_correlations=mode),  # type: ignore[arg-type]
-        lambda: psychant(data, item_correlations=mode),  # type: ignore[arg-type]
-        lambda: psychsyn_critval(data, item_correlations=mode),  # type: ignore[arg-type]
-        lambda: psychsyn_summary(data, item_correlations=mode),  # type: ignore[arg-type]
+        lambda: psychsyn(data, item_correlations=mode),
+        lambda: psychant(data, item_correlations=mode),
+        lambda: psychsyn_critval(data, item_correlations=mode),
+        lambda: psychsyn_summary(data, item_correlations=mode),
     ]
     for call in calls:
         with pytest.raises(ValueError, match="item_correlations must be 'complete' or 'pairwise'"):
@@ -359,7 +356,7 @@ def test_workflows_score_missing_responses_with_the_pairwise_option(na_rm: bool)
 
 def test_invalid_registry_option_is_a_soft_index_error() -> None:
     data = _one_factor_likert(50, 6, seed=14)
-    options = IndexOptions(psychsyn_item_correlations="both")  # type: ignore[arg-type]
+    options = IndexOptions(psychsyn_item_correlations="both")
     result = screen(data, indices=["psychsyn", "irv"], options=options)
     assert result["errors"] == {"psychsyn": "item_correlations must be 'complete' or 'pairwise'"}
 
@@ -392,21 +389,18 @@ def test_screen_flags_inconsistent_antonym_responders() -> None:
     scores = psychant(data)
 
     assert np.nanmean(scores[:600]) < np.nanmean(scores[600:])
-    # Careless respondents are flagged at more than twice the attentive rate;
-    # the former low direction flagged attentive respondents only.
     assert flags[600:].mean() > 2 * flags[:600].mean()
 
 
 def _mixed_respondents(mode: str = "pairwise") -> np.ndarray:
     data = _one_factor_likert(400, 12, seed=17)
-    data[:, 6:] = 6 - data[:, 6:]  # Antonym pairs for psychant.
-    data[:20] = 3.0  # Straight-liners have zero within-pair variance.
+    data[:, 6:] = 6 - data[:, 6:]
+    data[:20] = 3.0
     if mode == "complete":
-        # Complete discovery skips items with gaps, but their rows are still scored.
         data[20:40, [0, 6]] = np.nan
         return data
     data = _with_missing(data, 0.05, seed=18)
-    data[20:25, 1:] = np.nan  # Fewer than two answered pairs.
+    data[20:25, 1:] = np.nan
     data[25] = np.nan
     data[26:30, ::2] = np.nan
     return data
@@ -423,7 +417,6 @@ def test_resample_na_and_random_seed_never_change_scores(mode: str) -> None:
     ]
     for function, arguments in calls:
         plain = function(data, item_correlations=mode, **arguments)
-        # No generator is built, because no score is ever left to resample.
         with patch("ier.psychsyn.np.random.default_rng", side_effect=AssertionError):
             for seed in (None, 0, 3):
                 resampled = function(

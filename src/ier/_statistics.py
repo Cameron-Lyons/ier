@@ -1,4 +1,4 @@
-"""Small statistical primitives used internally by IER.
+"""Small statistical helpers used internally by IER.
 
 The implementations here intentionally cover only the narrow operations the
 package needs.  Keeping them local avoids making a large general-purpose
@@ -22,8 +22,6 @@ _GAMMA_MAX_ITERATIONS = 10_000
 _CONTINUED_FRACTION_FLOOR = 1e-300
 _QUANTILE_MAX_ITERATIONS = 128
 _QUANTILE_BATCH_ELEMENTS = 8_192
-# Array Newton iterations overtake scalar solves near 100-250 general
-# probabilities (NumPy 2.x sooner, NumPy 1.26 later); smaller sets solve singly.
 _QUANTILE_ARRAY_MIN_ELEMENTS = 192
 _TINY = float(np.finfo(float).tiny)
 
@@ -178,8 +176,6 @@ def _chi_square_quantile(probability: float, degrees_of_freedom: int) -> float:
         return -2.0 * math.log1p(-probability)
     if degrees_of_freedom == 1:
         if probability <= 1e-8:
-            # The leading omitted relative correction is pi*p**2/6. Multiply
-            # in this order to retain representable subnormal quantiles.
             return probability * (math.pi / 2.0 * probability)
         if probability >= 0.1:
             normal = normal_quantile((1.0 - probability) / 2.0)
@@ -261,7 +257,6 @@ def _chi_square_lower_quantile(probability: float, degrees_of_freedom: int) -> f
         series = _gamma_lower_series(shape, half_value)
         log_cdf = -half_value + shape * log_half - log_gamma + math.log(series)
         residual = log_cdf - log_target
-        # d(log CDF) / d(log quantile) = 1 / series.
         step = residual * series
         if abs(step) <= 5e-14:
             return math.exp(estimate)
@@ -300,7 +295,6 @@ def chi_square_quantiles(probabilities: np.ndarray, degrees_of_freedom: int) -> 
         result *= -2.0
         return result
     flat_result = np.empty(probability_array.size)
-    # Each result is independent of its batch, so batches only bound workspace.
     for start in range(0, probability_array.size, _QUANTILE_BATCH_ELEMENTS):
         stop = start + _QUANTILE_BATCH_ELEMENTS
         flat_result[start:stop] = _chi_square_quantile_batch(
@@ -332,7 +326,6 @@ def _chi_square_quantile_batch(probabilities: np.ndarray, degrees_of_freedom: in
         general &= ~tiny
     selected = probabilities[general]
     if selected.size < _QUANTILE_ARRAY_MIN_ELEMENTS:
-        # Per-iteration array overhead outweighs scalar solves for few values.
         result[general] = [
             _chi_square_quantile(probability, degrees_of_freedom)
             for probability in selected.tolist()
@@ -359,13 +352,9 @@ def _chi_square_quantiles_general(probabilities: np.ndarray, degrees_of_freedom:
     lower_tail = probabilities <= 0.5
     complement = 1.0 - probabilities
 
-    # Python float arithmetic overflows, underflows and propagates NaN silently.
-    # Match it so a caller's NumPy error policy cannot change any result.
     with np.errstate(over="ignore", under="ignore", invalid="ignore"):
         normal = _libm(NormalDist().inv_cdf, probabilities)
         correction = 1.0 - 2.0 / (9.0 * df) + normal * math.sqrt(2.0 / (9.0 * df))
-        # Nonpositive corrections give nonpositive Wilson-Hilferty estimates, so
-        # one test selects the lower-tail start exactly where the scalar does.
         estimate = df * _libm(_cube, correction)
         nonpositive = ~(estimate > 0.0)
         if nonpositive.any():
@@ -375,8 +364,6 @@ def _chi_square_quantiles_general(probabilities: np.ndarray, degrees_of_freedom:
             )
         np.maximum(estimate, _TINY, out=estimate)
 
-        # The scalar max(df, estimate, 1.0) and its second _TINY clamp reduce to
-        # these because df >= 1 and the estimate is already at least _TINY.
         upper = np.maximum(estimate, df)
         pending = np.arange(count)
         while pending.size:
@@ -439,7 +426,6 @@ def _regularized_gamma_pair_array(
     """
     lower = np.zeros_like(values)
     upper = np.ones_like(values)
-    # Zero values (for example halved subnormals) keep the scalar P = 0, Q = 1.
     positive = values > 0.0
     values = values[positive]
     scale = _libm(math.exp, -values + shape * _libm(math.log, values) - math.lgamma(shape))
@@ -478,8 +464,6 @@ def _gamma_lower_series_array(shape: float, values: np.ndarray) -> np.ndarray:
         denominator += 1.0
         term *= values / denominator
         series += term
-        # Terms are non-negative and the series is positive for non-negative
-        # values, so the scalar convergence test needs no absolute values here.
         converged = term <= series * _GAMMA_EPSILON
         finished = np.count_nonzero(converged)
         if finished:

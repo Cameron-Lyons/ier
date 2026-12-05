@@ -14,11 +14,8 @@ if TYPE_CHECKING:
 
     from ier._cli_input import _InputReport
 
-# Rows summarized at once, bounding workspace for wide or memory-mapped matrices.
 _BLOCK_ROWS = 16_384
-# Names listed in text output before the remainder is counted.
 _PREVIEW_LENGTH = 10
-# Observed extremes used by fewer respondents than this share are reported.
 _RARE_EXTREME_SHARE = 0.01
 
 
@@ -121,7 +118,6 @@ def _inspect_matrix(
         else:
             values = block.ravel()
         blocks.append(np.unique(values))
-    # Sorted distinct values also give the observed extremes.
     distinct = np.unique(np.concatenate(blocks))
 
     observed_min: int | float | None = None
@@ -190,13 +186,11 @@ def _emit_inspection_text(inspection: _Inspection) -> str:
 
     n_cells = inspection.n_respondents * inspection.n_items
     missing_cells = inspection.missing_cells
-    # Loaded matrices always have at least one respondent and one item.
     lines.append(f"missing cells: {missing_cells} of {n_cells} ({missing_cells / n_cells:.1%})")
     if missing_cells:
         labels = inspection.item_names or [
             f"column {position}" for position in inspection.item_positions
         ]
-        # Most-missing items first; ties keep their selected order.
         order = np.argsort(-inspection.missing_by_item, kind="stable")
         counts = [
             f"{labels[index]}={int(inspection.missing_by_item[index])}"

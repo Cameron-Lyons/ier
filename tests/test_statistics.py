@@ -47,7 +47,6 @@ class TestLogisticTransform(unittest.TestCase):
                 original = prepared.copy()
                 with np.errstate(all="raise"):
                     actual = logistic_transform(prepared)
-                # Absolute zero tolerance ensures subnormal probabilities survive.
                 reference = expected[::-1] if prepared.strides[0] < 0 else expected
                 np.testing.assert_allclose(
                     actual, reference.reshape(prepared.shape), rtol=2e-15, atol=0

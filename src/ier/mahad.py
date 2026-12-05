@@ -1,7 +1,7 @@
 """
 Find and graph Mahalanobis Distance (D) and flag potential outliers
 
-Takes a matrix of item responses and computes Mahalanobis D. Can additionally return a
+Takes a matrix of item responses and computes Mahalanobis D. Can also return a
 vector of binary outlier flags.
 Mahalanobis distance is calculated using a function which supports missing values.
 The Mahalanobis distance is a measure of the distance between a point P and a distribution D,
@@ -193,7 +193,6 @@ def _compute_mahalanobis_distance(
     u, s, vh = np.linalg.svd(cov_matrix, full_matrices=False, hermitian=True)
 
     eps = np.finfo(cov_matrix.dtype).eps
-    # Preserve the inverse/pseudo-inverse cutoff without an overflowing ratio.
     threshold = 0.0 if s[-1] > eps * s[0] else eps * max(cov_matrix.shape) * s[0]
     inv_s = np.zeros_like(s)
     np.divide(1.0, s, out=inv_s, where=s > threshold)
@@ -250,7 +249,7 @@ def _flag_outliers(
         flags[valid_mask] = distances[valid_mask] > upper_bound
         return flags
 
-    else:  # zscore
+    else:
         valid_distances = distances[~np.isnan(distances)]
         mean_dist = np.mean(valid_distances)
         std_dist = np.std(valid_distances)
@@ -258,8 +257,6 @@ def _flag_outliers(
         if std_dist == 0:
             return np.full_like(distances, False, dtype=bool)
 
-        # Keep the historical two-sided critical value, so the upper-tail cutoff
-        # for a given confidence is unchanged; only the lower tail is dropped.
         z_threshold = normal_quantile(1 - (1 - confidence) / 2)
 
         flags = np.full_like(distances, False, dtype=bool)

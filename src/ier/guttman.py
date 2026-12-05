@@ -64,8 +64,6 @@ def guttman(
     n_persons = x_array.shape[0]
     n_items = x_array.shape[1]
 
-    # One missing response must not make its item the hardest, so na_rm sets
-    # only the denominator below.
     difficulty_order = column_mean_order(x_array, ignore_nan=True)
     categories = _small_categorical_values(x_array)
     errors, valid_counts = _count_guttman_errors(
@@ -109,7 +107,6 @@ def _small_categorical_values(x: np.ndarray) -> np.ndarray | None:
             return np.array([], dtype=float)
 
         span = maximum - minimum
-        # Every consecutive integer must remain distinct in the float64 grid.
         if span < _MAX_CATEGORIES and max(abs(minimum), abs(maximum)) <= 2**53:
             for start, stop in row_slices(len(x), x.shape[1]):
                 block = x[start:stop]
@@ -146,8 +143,6 @@ def _count_guttman_errors(
     """
     n_people, n_items = x.shape
     use_merges = categories is None and n_items >= 768 and x.dtype.kind in "iuf"
-    # Merge levels retain sorted values, permutations and counting workspaces.
-    # Include power-of-two padding in the budget, even just above a boundary.
     cells_per_row = 8 * (1 << (n_items - 1).bit_length()) if use_merges else n_items
     batch_rows = max(1, _GUTTMAN_BATCH_CELLS // cells_per_row)
     errors = np.zeros(n_people, dtype=np.int64)
@@ -217,8 +212,6 @@ def _count_merge_errors(x_sorted: np.ndarray) -> np.ndarray:
     minimum = np.iinfo(x_sorted.dtype).min if integer else -np.inf
     values = np.full((n_people, width), minimum, dtype=x_sorted.dtype)
     values[:, :n_items] = x_sorted
-    # Trailing minimum values cannot create an increasing pair, so padding
-    # needs no mask and never changes the input dtype or large integer values.
     half = min(width, 32)
     runs = values.reshape(-1, half)
     errors: np.ndarray = _count_pairwise_errors(runs).reshape(n_people, -1).sum(axis=1)
@@ -227,9 +220,6 @@ def _count_merge_errors(x_sorted: np.ndarray) -> np.ndarray:
 
     while half < width:
         groups = values.reshape(n_people, -1, 2, half)
-        # Put the right half first so stable sorting places right-hand ties
-        # before left-hand ties. Only strictly smaller left values move a
-        # right value beyond its original position within that sorted half.
         swapped = groups[:, :, ::-1, :].reshape(n_people, -1, 2 * half)
         order = np.argsort(swapped, axis=-1, kind="stable")
         values = np.take_along_axis(swapped, order, axis=-1)

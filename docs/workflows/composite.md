@@ -1,4 +1,4 @@
-# Composite Scores
+# Composite scores
 
 `composite()` combines multiple IER indices into one sample-relative score.
 Higher values indicate stronger careless-responding signal **within the sample**.
@@ -110,7 +110,7 @@ Explicit indices are ignored with `best_subset`. Python callers receive a
 prints a warning on standard error before ignoring `--indices`. Both
 combinations will become errors in a future release.
 
-Direction is handled automatically: low-is-bad indices are sign-flipped before
+Direction is handled automatically. Low-is-bad indices are sign-flipped before
 combination so that higher composite always means more IER signal.
 
 Each directed index is standardized to a z-score by default so components with
@@ -252,7 +252,7 @@ not contain the raw registered-index vectors needed for a new combination.
 Default `screen()` output also contains the screen-only response-style indices
 `u3_poly`, `midpoint`, and `acquiescence`, which `composite_scores()` rejects by
 default. Pass `unsupported="drop"` to omit every registered index that is not
-composite-enabled from both the scores and the retained failures, preserving the
+composite-enabled from both the scores and the retained failures, and preserve the
 order of the remaining components:
 
 ```python
@@ -357,7 +357,7 @@ CSV rows and JSON respondent arrays are written forward-only to plain files,
 gzip-, bzip2-, or XZ-compressed files, or standard output without retaining the
 complete export in memory.
 
-JSON output is standards-compliant: unavailable or non-finite scores are encoded
+JSON output is standards-compliant, so unavailable or non-finite scores are encoded
 as `null`. CSV output represents those scores as empty cells so numeric columns
 remain compatible with spreadsheet and statistics tools.
 NPZ output preserves the numeric score vector, combination method,

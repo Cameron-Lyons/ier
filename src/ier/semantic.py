@@ -9,7 +9,7 @@ from fractions import Fraction
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._pair_statistics import paired_mean_absolute_difference, validate_item_pairs
 from ier._row_statistics import (
     _row_mean_std_block,
@@ -120,8 +120,6 @@ def semantic_syn(
                     None if bounds is None else _rescaled_antonym_bounds(bounds, int(exponent))
                 )
                 if bounds is not None and scaled_bounds is None:
-                    # The finite reflection is too far from these observations
-                    # to fit float64 after scaling, so every observed pair is inconsistent.
                     paired = values[selected][:, left_indices] + values[selected][:, right_indices]
                     block_scores[positions[selected]] = np.where(
                         np.any(~np.isnan(paired), axis=1), -1.0, np.nan
@@ -207,7 +205,7 @@ def semantic_syn_flag(
         scores,
         threshold=threshold,
         percentile=percentile,
-        direction="low",
+        direction=INDEX_FLAG_DIRECTIONS["semantic_syn"],
     )
     return scores, flags
 
@@ -232,6 +230,6 @@ def semantic_ant_flag(
         scores,
         threshold=threshold,
         percentile=percentile,
-        direction="low",
+        direction=INDEX_FLAG_DIRECTIONS["semantic_ant"],
     )
     return scores, flags

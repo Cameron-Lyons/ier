@@ -40,11 +40,6 @@ Step = tuple[int, int]
 _DOCS = Path(__file__).resolve().parents[1] / "docs"
 
 
-# Independent oracles written straight from the definitions (Molenaar, 1991;
-# Emons, 2008; Sijtsma & Meijer, 1992). They use exact rationals, explicit
-# enumeration, and no code from ier.person_fit.
-
-
 def _popularity(x: np.ndarray, item: int, level: int) -> Fraction:
     observed = x[~np.isnan(x[:, item]), item]
     return (
@@ -165,7 +160,6 @@ def _random_steps(seed: int, *, missing: bool = False) -> tuple[np.ndarray, int]
     x = rng.integers(0, n_steps + 1, size=(int(rng.integers(3, 12)), n_items)).astype(float)
     if missing:
         x[rng.random(x.shape) < 0.15] = np.nan
-    # Pin both scale endpoints so the inferred scale has n_steps steps.
     x[0, :2] = [0, n_steps]
     return x, n_steps
 
@@ -219,7 +213,6 @@ def test_ht_is_the_ratio_of_person_covariances_to_their_maxima() -> None:
 def test_nested_step_extremes_match_enumeration(seed: int, maximize: bool) -> None:
     rng = np.random.default_rng(seed)
     n_items, n_steps = int(rng.integers(1, 5)), int(rng.integers(1, 5))
-    # Sorted increments make each row convex; reversing them makes it concave.
     increments = np.sort(rng.integers(-20, 21, size=(n_items, n_steps)), axis=1)
     if not maximize:
         increments = increments[:, ::-1]
@@ -302,7 +295,6 @@ def test_incomplete_respondents_follow_the_documented_missing_policy() -> None:
     assert np.isnan(u3poly(x)[1:3]).all()
     binary = np.where(np.isnan(x), np.nan, x > 0)
     assert np.isnan(ht(binary)[1:3]).all()
-    # Incomplete respondents are left out of everyone else's Ht comparisons.
     np.testing.assert_array_equal(ht(binary)[[0, 3, 4]], ht(binary[[0, 3, 4]]))
 
     for scorer in (gpoly, u3poly, ht):
@@ -328,7 +320,6 @@ def test_single_category_and_balanced_steps_have_no_spread() -> None:
     assert gpoly(constant, normalize=False).tolist() == [0.0] * 4
     assert np.isnan(gpoly(constant)).all()
     assert np.isnan(u3poly(constant)).all()
-    # Every step has popularity 0.5, so every pattern has zero weight.
     balanced = np.array([[0, 1], [1, 0], [1, 1], [0, 0]])
     assert np.isnan(u3poly(balanced)).all()
 
@@ -381,7 +372,6 @@ def test_masked_dichotomous_responses_score_ht_like_nan_coded_responses() -> Non
 
 def test_scale_bounds_and_category_counts_set_the_item_steps() -> None:
     x = np.array([[2, 3, 4], [3, 2, 2], [4, 4, 3], [2, 2, 3], [3, 4, 2]], dtype=float)
-    # Category 1 exists but was never chosen: it adds an item step everyone passes.
     shifted = gpoly(x - 1, scale_min=0, scale_max=3)
 
     np.testing.assert_array_equal(gpoly(x, scale_min=1), shifted)
@@ -390,7 +380,6 @@ def test_scale_bounds_and_category_counts_set_the_item_steps() -> None:
     np.testing.assert_array_equal(gpoly(x, ncat=np.int64(4), scale_min=1.0), shifted)
     np.testing.assert_array_equal(u3poly(x, scale_min=1), u3poly(x - 1, ncat=4, scale_min=0))
     assert not np.array_equal(gpoly(x), shifted, equal_nan=True)
-    # Without bounds, ncat extends the observed minimum upward.
     np.testing.assert_array_equal(gpoly(x, ncat=4), gpoly(x, scale_min=2, scale_max=5))
 
 
@@ -416,7 +405,6 @@ def test_scale_bounds_and_category_counts_set_the_item_steps() -> None:
         ([[0, 2000], [2, 1]], {}, "at most 1024 response categories \\(got 2001\\)"),
         ([[1, 2], [2, 1]], {"ncat": 1025}, "at most 1024 response categories \\(got 1025\\)"),
         ([[1], [2]], {}, "data must have at least 2 columns"),
-        # ncat and one endpoint fix the scale, so no observed extreme is blamed.
         ([[0, 0], [0, 0]], {"ncat": 2, "scale_min": 1}, "integer categories from 1 to 2$"),
         ([[3, 4], [4, 3]], {"ncat": 2, "scale_max": 2}, "integer categories from 1 to 2$"),
         ([[0, 9], [0, 0]], {"ncat": 3, "scale_min": 1}, "integer categories from 1 to 3$"),
@@ -460,7 +448,7 @@ def test_extended_precision_fractions_are_not_rounded_to_categories() -> None:
     interior[0, 1] += tiny
     low_end[0, 0] -= tiny
     high_end[0, 2] += tiny
-    assert float(interior[0, 1]) == 2.0  # float64 would round the fraction away
+    assert float(interior[0, 1]) == 2.0
 
     for scorer in (gpoly, u3poly):
         for data in (interior, low_end, high_end):
@@ -484,7 +472,6 @@ def test_extended_precision_categories_are_exact_beyond_float64() -> None:
     x = rng.integers(0, 4, size=(40, 5)).astype(float)
     x[0, :2] = [0, 3]
     x[1, 2] = np.nan
-    # 2**62 + k is exact in np.longdouble but rounds to a multiple of 1024 in float64.
     offset = np.longdouble(2) ** 62
     shifted = x.astype(np.longdouble) + offset
 
@@ -515,7 +502,6 @@ def test_floating_responses_of_every_width_score_alike() -> None:
         np.testing.assert_array_equal(gpoly(converted, normalize=False), raw, err_msg=str(dtype))
         np.testing.assert_array_equal(u3poly(converted), u3poly(x), err_msg=str(dtype))
         with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", 6):
-            # One respondent per batch, so one batch has no response at all.
             np.testing.assert_array_equal(
                 gpoly(converted, normalize=False), raw, err_msg=str(dtype)
             )
@@ -585,14 +571,12 @@ def test_person_fit_detects_random_responders_in_simulated_surveys() -> None:
     rng = np.random.default_rng(0)
     n_attentive, n_careless = 1000, 100
     careless = np.r_[np.zeros(n_attentive, dtype=bool), np.ones(n_careless, dtype=bool)]
-    # Graded response model: P(X >= k) = logistic(a * (theta - b_k)), 5 categories.
     theta = rng.normal(size=(n_attentive, 1, 1))
     discrimination = rng.uniform(1.0, 2.5, size=(30, 1))
     thresholds = np.sort(rng.normal(size=(30, 4)), axis=1)
     passing = 1 / (1 + np.exp(-discrimination * (theta - thresholds)))
     graded = np.sum(rng.random((n_attentive, 30, 1)) < passing, axis=2)
     polytomous = np.vstack([graded, rng.integers(0, 5, size=(n_careless, 30))])
-    # Two-parameter logistic model for 20 dichotomous items.
     ability = rng.normal(size=(n_attentive, 1))
     correct = 1 / (1 + np.exp(-rng.uniform(1.0, 2.5, size=20) * (ability - rng.normal(size=20))))
     attentive_binary = rng.random(correct.shape) < correct
@@ -641,7 +625,6 @@ def test_screen_and_composites_pass_person_fit_options() -> None:
     details = composite_summary(binary, indices=["ht", "gpoly"], standardize=False)
     np.testing.assert_array_equal(details["indices"]["ht"], ht(binary))
     np.testing.assert_array_equal(details["indices"]["gpoly"], gpoly(binary))
-    # Ht is low-direction, so composites reverse it before combining.
     reversed_ht = composite_summary(binary, indices=["ht"], standardize=False)["composite"]
     np.testing.assert_array_equal(reversed_ht, -ht(binary))
 

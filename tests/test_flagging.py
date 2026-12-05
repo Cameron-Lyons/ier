@@ -175,7 +175,6 @@ class TestFlaggingValidation(unittest.TestCase):
             ),
         ]
 
-        # Composite flagging thresholds the reduced vector of one shared composite run.
         returns = {
             "ier.composite._run_composite": _CompositeRun(
                 scores, {}, {}, "mean", True, {}, None, None

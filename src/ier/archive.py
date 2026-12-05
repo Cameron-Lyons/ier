@@ -74,7 +74,6 @@ _SCREEN_DECISION_MEMBERS = (
 )
 _SCREEN_OPTIONAL_MEMBERS = ("min_valid_indices", "error_names", "error_messages", "respondent_ids")
 _SCREEN_VECTOR_KINDS = {"b": "a boolean", "f": "a floating-point", "iu": "an integer"}
-# Respondent-aligned decisions, their dtype kinds, and their mismatch messages.
 _SCREEN_RESPONDENT_VECTORS = (
     ("flag_counts", "iu", "are inconsistent with its index flags"),
     ("valid_index_counts", "iu", "are inconsistent with its available scores"),
@@ -160,7 +159,6 @@ def _validate_archive_strings(values: Sequence[str], *, name: str) -> None:
 
 def _validate_respondent_id_values(respondent_ids: Sequence[str], n_respondents: int) -> list[str]:
     """Validate aligned, unique, nonblank respondent identifiers before encoding."""
-    # Shared with screen_table() so both raise the same exception types.
     values = _respondent_id_values(respondent_ids, n_respondents, prefix="archive ")
     if not all(map(str.strip, values)):
         raise ValueError("archive respondent IDs must be nonblank")
@@ -171,8 +169,6 @@ def _validate_respondent_id_values(respondent_ids: Sequence[str], n_respondents:
 
 def _validate_archived_respondent_ids(values: list[str], n_respondents: int) -> list[str]:
     """Validate the alignment, blank, and duplicate rules for decoded identifiers."""
-    # tolist() on a NumPy Unicode array always yields str values with trailing
-    # NULs already stripped, so the input type and NUL checks cannot fail here.
     if len(values) != n_respondents:
         raise ValueError("archive respondent ID count must match n_respondents")
     if not all(map(str.strip, values)):
@@ -203,7 +199,6 @@ def _archive_header(result_type: str, n_respondents: int) -> dict[str, np.ndarra
 
 def _int64_setting(value: int, name: str) -> np.ndarray:
     """Encode one integer screen setting, rejecting values an int64 member cannot hold."""
-    # screen() bounds min_flags only from below, so huge values are valid results.
     if isinstance(value, (int, np.integer)) and not _INT64_MIN <= int(value) <= _INT64_MAX:
         raise ValueError(f"screen result {name} must fit in a 64-bit signed integer")
     return np.asarray(value, dtype=np.int64)
@@ -456,7 +451,6 @@ def _load_errors(
 
     names = _string_vector(archive, "error_names")
     messages = _string_vector(archive, "error_messages")
-    # Decoded Unicode members cannot end with NUL, so only registry rules apply.
     return _validate_error_metadata(names, messages, score_names, result_type)
 
 
@@ -637,8 +631,6 @@ def _screen_index_flags(
             name, source, float(thresholds[position]), float(percentiles[position])
         )
 
-        # Mirror _build_screen_result: fixed cutoffs include ties, percentile
-        # cutoffs exclude them, and presence flags mark every available score.
         expected = (
             ~np.isnan(scores[name])
             if cutoff is None
@@ -728,8 +720,6 @@ def _screen_result_from_members(
     n_respondents: int,
 ) -> ScreenResult:
     """Rebuild a screen result after recomputing every recorded decision."""
-    # An all-failed archive has no score vector to confirm n_respondents, so check
-    # the stored lengths before allocating anything sized by that header value.
     stored = [
         _screen_vector(
             members, name, kinds=kinds, length=n_respondents, aligned_with="n_respondents"
@@ -742,8 +732,6 @@ def _screen_result_from_members(
         members, scores, n_respondents
     )
 
-    # Rebuild counts and summaries exactly as screen() does, then apply the
-    # consensus rule from _build_screen_result.
     flag_counts, valid_index_counts, summary = _reduce_screen_results(scores, flags, n_respondents)
     consensus_eligible = (
         np.ones(n_respondents, dtype=bool)
@@ -853,8 +841,6 @@ def _validate_response_time_values(
             "response-time archive flag_direction must be 'high' or 'low'",
         ),
     )
-    # Fast-component probabilities are suspicious when high; direct summaries,
-    # consistency, and response time effort are suspicious when low.
     expected_direction = "high" if validated_metric == "mixture" else "low"
     if validated_direction != expected_direction:
         raise ValueError(
@@ -870,9 +856,6 @@ def _validate_response_time_values(
     if expected_respondents is not None and len(validated_scores) != expected_respondents:
         raise ValueError("response-time archive scores must match n_respondents")
     if validated_metric == "effort":
-        # Response time effort is a proportion of answered items, like the
-        # cutoffs that response_time_effort_flag() and the CLI accept, so a value
-        # outside [0, 1] is an item time or a corrupted score. NaN stays missing.
         if not 0.0 <= validated_threshold <= 1.0:
             raise ValueError(
                 "response-time archive effort threshold must be an RTE proportion between 0 and 1"
@@ -898,8 +881,8 @@ def _validate_response_time_values(
                 "response-time archive flags are inconsistent with its threshold and direction"
             )
 
-    # Return the recomputed flags, like the screen loader: a stored Boolean byte
-    # other than 0 or 1 compares as True but would otherwise survive in the array.
+    # Return the recomputed flags, as in the screen loader. A stored Boolean byte
+    # other than 0 or 1 compares as True and would otherwise survive in the array.
     return (
         validated_scores,
         expected_flags,
@@ -1170,8 +1153,6 @@ def save_screen_archive(
     for name in names:
         payload[f"score__{name}"] = scores[name]
         payload[f"flag__{name}"] = np.asarray(result["flags"][name], dtype=np.bool_)
-    # Validate the encoded members exactly as load_screen_archive() will read them,
-    # then store the means and standard deviations that the loader rebuilds.
     restored = _screen_result_from_members(payload, scores, errors, n_respondents)
     payload["summary_statistics"] = _summary_statistics(restored["summary"], names)
     payload.update(_respondent_ids_member(respondent_ids, n_respondents))

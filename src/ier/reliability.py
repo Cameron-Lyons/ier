@@ -38,7 +38,6 @@ def _split_permutation_source(
         return np.random.default_rng().permutation
     if isinstance(random_seed, np.random.Generator):
         return random_seed.permutation
-    # Integer seeds keep the established RandomState split sequence.
     return np.random.RandomState(random_seed).permutation
 
 
@@ -62,7 +61,7 @@ def individual_reliability(
     correlated across scales. Half means are exact for integer responses and
     otherwise rounded once from their exact values, so a split whose half means do
     not vary is unusable rather than scored from rounding noise. The valid
-    correlations are averaged over resamples and Spearman–Brown corrected as
+    correlations are averaged over resamples and Spearman-Brown corrected as
     ``2r / (1 + r)``, clamped below at -1. Scales
     with fewer than two items contribute no halves.
 
@@ -75,14 +74,16 @@ def individual_reliability(
     - x: A matrix of data where rows are individuals and columns are items.
     - n_splits: Number of random split-half iterations (default 100).
     - random_seed: Optional integer seed or ``np.random.Generator`` for an isolated
-                   reproducible random stream; a Generator is advanced by the call.
+                   reproducible random stream. An integer seed uses
+                   ``np.random.RandomState(random_seed)`` to keep the established
+                   split sequence; a ``Generator`` is advanced by the call.
                    Without a seed, fresh entropy is used and NumPy's global random
                    state is neither read nor advanced.
     - factors: Optional positive scale lengths, in column order, summing to the
                number of columns. At least two scales are required.
 
     Returns:
-    - A numpy array of Spearman–Brown corrected mean split correlations.
+    - A numpy array of Spearman-Brown corrected mean split correlations.
       Higher values indicate more consistent responding. Without ``factors``,
       finite values are at most 1 and can be below -1, and respondents without
       valid splits or with a mean split correlation of -1 receive ``NaN``. With
@@ -126,7 +127,6 @@ def individual_reliability(
 
     correlation_sum = np.zeros(n_persons)
     valid_split_counts = np.zeros(n_persons, dtype=np.intp)
-    # Account for both selected halves and the shared correlation workspaces.
     for start, stop in row_slices(n_persons, max(2 * half, 16)):
         block = x_array[start:stop]
         missing = np.isnan(block)
@@ -173,18 +173,14 @@ def individual_reliability(
     return result
 
 
-# Float64 represents every integer up to this magnitude, so sums below it are exact.
 _EXACT_INTEGER_LIMIT = 2**53
-# A row's scaled moments are exact while n * L * max|response| stays at or below this.
 _EXACT_MOMENT_LIMIT = math.sqrt(_EXACT_INTEGER_LIMIT)
 # Matrix products of at most this many multiply-adds stay on one OpenBLAS thread
 # (its default threshold). Threading these thin products gains nothing and can
 # stall when the cores are busy, as when screen() scores indices concurrently.
 _SINGLE_THREAD_PRODUCT = 2**18
 
-# One random split: each factor's first-half and second-half column positions.
 _Split: TypeAlias = tuple[list[np.ndarray], list[np.ndarray]]
-# Adds each usable split correlation of a block's rows to running totals.
 _SplitScorer: TypeAlias = "Callable[[np.ndarray, np.ndarray, np.ndarray], None]"
 
 
@@ -202,7 +198,6 @@ def _half_scale_reliability(
     """
     bounds = factor_bounds(factor_sizes)
     n_factors = len(bounds)
-    # Draw every split first; the random stream is the same for either scorer.
     splits: list[_Split] = []
     for _ in range(n_splits):
         first_groups: list[np.ndarray] = []
@@ -219,13 +214,9 @@ def _half_scale_reliability(
     n_persons = len(x)
     correlation_sum = np.zeros(n_persons)
     valid_split_counts = np.zeros(n_persons, dtype=np.intp)
-    # Budget the source rows, their split halves, both half-mean matrices, and the
-    # correlation workspace.
     for start, stop in row_slices(n_persons, 2 * x.shape[1] + 4 * n_factors):
         block = x[start:stop]
         missing = np.isnan(block)
-        # Constant profiles have equal correctly rounded half means in every split, so
-        # they never correlate; skip them before preparing the split halves.
         constant = constant_rows(block, missing if missing.any() else None)
         del missing
         active = np.flatnonzero(~constant)
@@ -268,7 +259,6 @@ class _RoundedSplitCorrelations:
     def __call__(self, block: np.ndarray, block_sum: np.ndarray, block_counts: np.ndarray) -> None:
         """Add each usable split correlation of ``block`` rows to the running totals."""
         if self._batches is None:
-            # Prepared on first use, since integer surveys may never need them.
             self._batches = [group_batches(first + second) for first, second in self._splits]
         n_factors = self._n_factors
         half_means = HalfMeans(block)
@@ -310,14 +300,11 @@ class _ExactSplitCorrelations:
         missing_scale: int,
     ) -> None:
         self._n_splits = len(splits)
-        # Per contributing factor: its columns, its (split, half) by item 0/1
-        # selections, and those selections weighted by the complete-data scale over
-        # the half size, which give complete halves their scaled means directly.
         self._factors: list[tuple[slice, np.ndarray, np.ndarray]] = []
         for factor, (start, stop) in enumerate(bounds):
             half_size = (stop - start) // 2
             if half_size == 0:
-                continue  # A one-item scale has no halves in any split.
+                continue
             selection = np.zeros((self._n_splits, 2, stop - start))
             for split, halves in enumerate(splits):
                 for half, groups in enumerate(halves):
@@ -326,7 +313,6 @@ class _ExactSplitCorrelations:
             self._factors.append((slice(start, stop), selection, weighted))
         n_factors = len(self._factors)
         self._complete_scale = float(complete_scale)
-        # Scales too large for any row are never applied; keep them out of float range.
         self._missing_scale = (
             float(missing_scale) if n_factors * missing_scale <= _EXACT_MOMENT_LIMIT else math.inf
         )
@@ -339,7 +325,6 @@ class _ExactSplitCorrelations:
         half_sizes = [(stop - start) // 2 for start, stop in bounds]
         contributing = [size for size in half_sizes if size > 0]
         complete_scale = math.lcm(*contributing)
-        # A varying integer row has a response of magnitude at least 1.
         if len(contributing) < 2 or len(contributing) * complete_scale > _EXACT_MOMENT_LIMIT:
             return None
         missing_scale = math.lcm(*range(1, max(contributing) + 1))
@@ -354,7 +339,6 @@ class _ExactSplitCorrelations:
         """
         n_factors = len(self._factors)
         if block.dtype.kind in "biu":
-            # Integer and Boolean responses are complete integers.
             magnitudes = np.max(np.abs(block.astype(float)), axis=1)
             within: np.ndarray = (
                 n_factors * self._complete_scale * magnitudes <= _EXACT_MOMENT_LIMIT
@@ -364,7 +348,6 @@ class _ExactSplitCorrelations:
         integral = np.all((np.isfinite(block) & (np.trunc(block) == block)) | missing, axis=1)
         complete = ~missing.any(axis=1)
         with np.errstate(over="ignore", invalid="ignore"):
-            # Extended-precision magnitudes beyond float64 become infinite here.
             magnitudes = np.fmax.reduce(np.abs(block), axis=1).astype(float)
             scales = np.where(complete, self._complete_scale, self._missing_scale)
             bounded = n_factors * scales * magnitudes <= _EXACT_MOMENT_LIMIT
@@ -394,7 +377,6 @@ class _ExactSplitCorrelations:
         """Add each usable split correlation of eligible ``block`` rows to the totals."""
         n_rows = len(block)
         n_factors = len(self._factors)
-        # Item-major rows make each factor's responses one contiguous matrix.
         values = np.array(block.T, dtype=float, order="C")
         missing = np.isnan(values)
         observed: np.ndarray | None = None
@@ -407,15 +389,11 @@ class _ExactSplitCorrelations:
         chunk = max(1, _ROW_BATCH_ELEMENTS // (2 * n_factors * n_rows))
         for first in range(0, self._n_splits, chunk):
             last = min(first + chunk, self._n_splits)
-            # Every response of a complete block is observed, so weighted totals
-            # are already the scaled half means.
             scaled = self._totals(values, first, last, weighted=observed is None)
             counts: np.ndarray | int = n_factors
             if observed is not None:
                 assert row_scales is not None
                 sizes = self._totals(observed, first, last, weighted=False)
-                # Each observed size divides its row's scale, so total * scale / size
-                # is an exact integer; empty halves give 0 / 0 and are cleared below.
                 scaled *= row_scales
                 with np.errstate(invalid="ignore"):
                     scaled /= sizes
@@ -424,7 +402,6 @@ class _ExactSplitCorrelations:
                 np.copyto(scaled, 0.0, where=~paired[:, :, np.newaxis])
                 counts = np.count_nonzero(paired, axis=0)
             correlations, usable = _exact_correlations(scaled[:, :, 0], scaled[:, :, 1], counts)
-            # Accumulate in split order, as the rounded scorer does.
             for split_correlations, split_usable in zip(correlations, usable, strict=True):
                 np.add(block_sum, split_correlations, out=block_sum, where=split_usable)
                 block_counts += split_usable

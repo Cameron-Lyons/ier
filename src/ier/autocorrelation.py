@@ -18,24 +18,16 @@ from typing import Literal, TypeAlias, overload
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._response_sequences import sequence_batches
 from ier._row_statistics import _integer_offsets
 from ier._validation import MatrixLike, validate_boolean, validate_integer, validate_matrix_input
 
 AutocorrelationStatistic: TypeAlias = Literal["max_abs", "sum_abs"]
 
-# Each lag correlation needs at least three paired responses; two always correlate perfectly.
 _MIN_PAIRS = 3
-# A window variance below this fraction of the row's centered sum of squares is
-# recomputed with a two-pass formula, bounding one-pass cancellation error in the
-# correlation near eps / fraction.
 _STABLE_VARIANCE_FRACTION = 2.0**-10
-# Rows with larger responses are rescaled before centering so totals stay finite.
 _SAFE_MAGNITUDE = 2.0**960
-# The one-pass rounding bound above, used as the relative tolerance within which
-# correlations tie: magnitudes this close to 1 are exactly 1, and lags this close
-# to a respondent's largest magnitude tie with it.
 _TIE_TOLERANCE = float(np.finfo(float).eps) / _STABLE_VARIANCE_FRACTION
 _PERFECT_CORRELATION = 1.0 - _TIE_TOLERANCE
 
@@ -164,14 +156,11 @@ def autocorrelation(
     for start, stop, block, observed in sequence_batches(x_array, na_rm=True):
         counts = observed
         if counts is not None and not na_rm:
-            # Missing responses propagate: incomplete rows have no usable lags.
             counts = np.where(counts == width, counts, 0)
         correlations = _lag_correlations(block, counts, width, min_lag, top)
         if correlations is None:
             continue
         magnitudes = np.abs(correlations, out=correlations)
-        # Exact correlations of +/-1 can round slightly either side of 1;
-        # snapping them keeps perfect cycles at exactly 1.
         np.copyto(magnitudes, 1.0, where=magnitudes >= _PERFECT_CORRELATION)
         if statistic == "max_abs":
             scores[start:stop] = np.fmax.reduce(magnitudes, axis=1)
@@ -181,8 +170,6 @@ def autocorrelation(
             block_scores[~np.any(defined, axis=1)] = np.nan
             scores[start:stop] = block_scores
         if lags is not None:
-            # Exactly tied correlations can differ by rounding, so every lag
-            # within the tie tolerance of the best competes and the smallest wins.
             best = np.fmax.reduce(magnitudes, axis=1)
             near_best = magnitudes >= (best * (1.0 - _TIE_TOLERANCE))[:, None]
             block_lags = np.argmax(near_best, axis=1) + float(min_lag)
@@ -228,8 +215,12 @@ def autocorrelation_flag(
     """
     scores = autocorrelation(x, max_lag=max_lag, min_lag=min_lag, statistic=statistic, na_rm=na_rm)
 
-    # Mirrors INDEX_REGISTRY["autocorrelation"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["autocorrelation"],
+    )
 
     return scores, flags
 
@@ -256,13 +247,10 @@ def _lag_correlations(
     lengths = np.full(n_rows, width, dtype=np.intp) if counts is None else counts
     values, finite, leading, trailing = _centered_unit_rows(block, lengths, width)
 
-    # Window sums and sums of squares come from prefix sums. Padding is zero, so
-    # trailing windows and lagged cross products need no per-row truncation.
     first = np.zeros((n_rows, width + 1))
     np.cumsum(values, axis=1, out=first[:, 1:])
     second = np.zeros((n_rows, width + 1))
     np.cumsum(np.square(values), axis=1, out=second[:, 1:])
-    # Prefix sums carry rounding relative to the row's whole sum of squares.
     limits = _STABLE_VARIANCE_FRACTION * second[:, width]
     rows = np.arange(n_rows)
 
@@ -286,8 +274,6 @@ def _lag_correlations(
             covariance = cross - sum_a * mean_b
             lag_correlations = covariance / np.sqrt(variance_a * variance_b)
         paired = (sizes >= _MIN_PAIRS) & finite
-        # Window r[0:n-k] is constant when the leading run covers it, r[k:n] when
-        # the trailing run does. As in rp.acors, a zero-variance window scores 1.
         flat = paired & ((leading >= sizes) | (trailing >= sizes))
         unstable = paired & ~flat & ((variance_a <= limits) | (variance_b <= limits))
         if np.any(unstable):
@@ -330,7 +316,6 @@ def _centered_unit_rows(
     magnitudes = np.maximum(-lower, upper)
     huge = magnitudes > _SAFE_MAGNITUDE
     if np.any(huge):
-        # Rescale before summing so totals and centered ranges stay finite.
         _, exponents = np.frexp(magnitudes[huge])
         values[huge] = np.ldexp(values[huge], -exponents[:, None])
         lower[huge] = np.ldexp(lower[huge], -exponents)
@@ -343,8 +328,6 @@ def _centered_unit_rows(
     if observed is not None:
         np.copyto(values, 0.0, where=~observed)
 
-    # Centered responses lie within the observed range, so one power of two
-    # derived from that range brings every row's deviations below one.
     spread = upper - lower
     _, exponents = np.frexp(np.where(spread > 0, spread, 1.0))
     with np.errstate(under="ignore"):
@@ -362,8 +345,6 @@ def _edge_runs(
     """
     n_rows, width = values.shape
     size = n_rows * width
-    # One contiguous comparison marks every response that starts a run; each
-    # row's first response always does, and so does a final sentinel.
     marks = np.ones(size + 1, dtype=bool)
     flat = values.reshape(-1)
     np.not_equal(flat[1:], flat[:-1], out=marks[1:size])
@@ -371,7 +352,6 @@ def _edge_runs(
     starts[:, 0] = True
     if not complete:
         starts[:, 1:] &= np.arange(1, width) < lengths[:, None]
-    # Shifted by one response, each row ends with the next row's first start.
     leading = np.argmax(marks[1:].reshape(n_rows, width), axis=1) + 1
     np.minimum(leading, lengths, out=leading)
     trailing = lengths - (width - 1 - np.argmax(starts[:, ::-1], axis=1))
@@ -382,7 +362,6 @@ def _response_rows(block: np.ndarray, rows: np.ndarray | slice, width: int) -> n
     """Copy selected rows as C-ordered float64 responses padded with NaN to ``width``."""
     selected = block[rows]
     if selected.dtype.kind in "iu" and _beyond_exact_integers(selected):
-        # Exact integer distances from each row minimum keep adjacent large values.
         selected = _integer_offsets(selected)
     if selected.shape[1] == width:
         return np.array(selected, dtype=float, order="C")
@@ -409,7 +388,6 @@ def _two_pass_correlations(responses: np.ndarray, lag: int, sizes: np.ndarray) -
     magnitudes = np.fmax.reduce(np.abs(responses), axis=1)
     huge = magnitudes > _SAFE_MAGNITUDE
     if np.any(huge):
-        # Power-of-two scaling of extreme rows keeps every window range finite.
         _, exponents = np.frexp(magnitudes[huge])
         responses[huge] = np.ldexp(responses[huge], -exponents[:, None])
 
@@ -433,7 +411,6 @@ def _two_pass_correlations(responses: np.ndarray, lag: int, sizes: np.ndarray) -
     second_deviations, second_residuals = _window_deviations(
         second[varying], second_lower[varying], second_upper[varying], observed, sizes
     )
-    # Corrected two-pass sums remove the rounding left in each window mean.
     covariance = np.einsum("ij,ij->i", first_deviations, second_deviations)
     covariance -= first_residuals * second_residuals / sizes
     first_variance = np.einsum("ij,ij->i", first_deviations, first_deviations)
@@ -456,7 +433,6 @@ def _window_deviations(
     Returns deviations with zero padding and their rounding residual sums.
     """
     _, exponents = np.frexp(upper - lower)
-    # Distances from the window minimum round relative to the window's own spread.
     scaled = window - lower[:, None]
     with np.errstate(under="ignore"):
         np.ldexp(scaled, -exponents[:, None], out=scaled)

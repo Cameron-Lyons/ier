@@ -6,7 +6,7 @@ import warnings
 from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 from operator import index
-from typing import Any, Protocol, TypeAlias, cast
+from typing import Any, Protocol, SupportsIndex, TypeAlias, cast
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -35,10 +35,10 @@ def validate_integer(
     minimum_message: str | None = None,
 ) -> int:
     """Return an integer option as a Python int, rejecting booleans and non-integers."""
-    if isinstance(value, (bool, np.bool_)):
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, SupportsIndex):
         raise ValueError(message)
     try:
-        integer = index(value)  # ty: ignore[invalid-argument-type]
+        integer = index(value)
     except TypeError as error:
         raise ValueError(message) from error
     if minimum is not None and integer < minimum:
@@ -64,9 +64,7 @@ def validate_probability(value: object, *, name: str) -> float:
     try:
         probability = float(value)
     except (TypeError, ValueError, OverflowError) as error:
-        # Huge integers and fractions overflow; signaling Decimal NaNs refuse conversion.
         raise ValueError(f"{message} (got a value with no float equivalent)") from error
-    # NaN fails both comparisons, so only finite levels in range remain.
     if not 0.0 <= probability <= 1.0:
         raise ValueError(f"{message} (got {probability!r})")
     return probability
@@ -100,8 +98,6 @@ def _real_scalar(value: object, *, message: str, finite: bool) -> int | float:
             bool(np.isfinite(cast("Any", value))) if numpy_floating else math.isfinite(value)
         )
         if finite or source_is_finite:
-            # Do not turn a finite extended-precision or arbitrary-precision
-            # endpoint into an unintended open bound during float conversion.
             raise ValueError(message)
     return int(value) if isinstance(value, numbers.Integral) else converted
 
@@ -150,7 +146,6 @@ def resolve_scale_bounds(
         resolved_min = np.nanmin(x) if given_min is None else given_min
         resolved_max = np.nanmax(x) if given_max is None else given_max
 
-    # Keep exact integer endpoints while avoiding fixed-width scalar arithmetic.
     if isinstance(resolved_min, np.generic):
         resolved_min = resolved_min.item()
     if isinstance(resolved_max, np.generic):
@@ -187,8 +182,6 @@ def validate_score_array(values: ArrayLike, *, name: str = "scores") -> np.ndarr
         raise ValueError(f"{name} cannot be empty")
     if score_arr.dtype.kind not in "fiu":
         raise ValueError(f"{name} must be a one-dimensional real numeric array")
-    # Reject wider floating values outside float64 range through the same
-    # finite-value check, without leaking a NumPy conversion warning.
     with np.errstate(over="ignore", invalid="ignore"):
         score_arr = np.asarray(score_arr, dtype=float)
     if np.isinf(score_arr).any():
@@ -268,19 +261,16 @@ def _real_frame_values(source: object, shape: tuple[int, ...]) -> np.ndarray | N
 
 def _masked_responses(x: np.ma.MaskedArray) -> np.ndarray:
     """Return masked cells as missing responses, copying only when a cell is masked."""
-    data = np.asarray(x)  # the underlying values without their mask or a copy
+    data = np.asarray(x)
     kind = data.dtype.kind
     mask = np.ma.getmask(x)
-    # Other dtypes, such as complex or datetime data, fail the shared dtype rules.
     if kind not in "biufOUST" or not np.any(mask):
         return data
     responses: np.ndarray
     if kind in "biuf":
-        # NaN needs a floating type; floating inputs keep their own precision.
         responses = data.astype(data.dtype if kind == "f" else np.float64)
         responses[mask] = np.nan
     else:
-        # The object rule converts None to NaN alongside the unmasked responses.
         responses = data.astype(object)
         responses[mask] = None
     return responses
@@ -290,7 +280,6 @@ def _real_numeric_matrix(source: object, x_array: np.ndarray) -> np.ndarray:
     """Return real numeric responses, converting object and text inputs to float64."""
     kind = x_array.dtype.kind
     if kind in "biuf":
-        # Keep integer arrays exact and avoid copying numeric inputs.
         return x_array
     message = f"input data must contain real numeric responses (got dtype {x_array.dtype})"
     if kind == "O":
@@ -307,7 +296,6 @@ def _real_numeric_matrix(source: object, x_array: np.ndarray) -> np.ndarray:
     elif kind not in "UST":
         raise ValueError(message)
     try:
-        # None becomes NaN; numeric strings, Decimal and Fraction values use float().
         return np.asarray(x_array, dtype=np.float64)
     except (TypeError, ValueError, OverflowError) as error:
         raise ValueError(message) from error
@@ -358,7 +346,6 @@ def validate_matrix_input(
         raise _MatrixInputTypeError(_ARRAY_LIKE_MESSAGE)
 
     if isinstance(x, np.ma.MaskedArray):
-        # np.asarray() would drop the mask and score masked sentinel values.
         x = _masked_responses(x)
 
     if isinstance(x, np.ndarray) and x.size == 0:

@@ -53,7 +53,6 @@ def main() -> None:
     measurement = measure(lambda: evenodd(data, factors, method=args.method), args.repeats)
     result = measurement.result
     if args.method == "halves":
-        # Scores need two factors with both halves observed; constant half means stay NaN.
         observed = np.zeros(args.respondents, dtype=np.intp)
         for start in range(0, n_items, args.factor_items):
             stop = start + args.factor_items

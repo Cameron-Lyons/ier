@@ -132,7 +132,6 @@ def test_masked_responses_screen_every_index_like_nan_coded_responses() -> None:
         onset_window_size=3,
         onset_min_items=6,
     )
-    # Ht needs dichotomous items; tests/test_person_fit.py covers its masked input.
     names = sorted(name for name in INDEX_REGISTRY if name != "ht")
 
     result = screen(masked, names, options=options)

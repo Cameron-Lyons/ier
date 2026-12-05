@@ -489,7 +489,7 @@ class TestEvenOddFunction(unittest.TestCase):
                 self.subTest(factors=invalid_factors),
                 self.assertRaisesRegex(ValueError, "positive integers"),
             ):
-                evenodd([[1, 2, 3]], invalid_factors)  # type: ignore[arg-type]
+                evenodd([[1, 2, 3]], invalid_factors)
 
         scores = evenodd([[1, 1, 2, 2]], [np.int64(4)])
         np.testing.assert_allclose(scores, [1.0])

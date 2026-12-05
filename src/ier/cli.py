@@ -282,16 +282,11 @@ class _EffortThresholdAction(argparse._StoreAction):
         setattr(namespace, self.dest, values)
 
 
-# The item and effort-threshold actions above reject each other without an
-# argparse group, so a configured value must also yield to the other kind on
-# the command line.
 _EXCLUSIVE_DESTINATIONS = (
     frozenset({"item_columns", "item_patterns"}),
     frozenset({"effort_threshold", "effort_max_threshold"}),
 )
 
-# Wise and Kong's screening rule flags response time effort strictly below 0.90,
-# the default of response_time_effort_flag().
 _EFFORT_CUTOFF = 0.90
 
 
@@ -366,10 +361,8 @@ def _report_soft_errors(errors: dict[str, str]) -> None:
         print(f"warning: index '{name}' was skipped: {message}", file=sys.stderr)
 
 
-# CLI defaults come from IndexOptions so the two cannot drift apart.
 _INDEX_DEFAULTS = IndexOptions()
 
-# IndexOptions fields whose same-named CLI value needs parsing before use.
 _OPTION_CONVERTERS: dict[str, Callable[[Any], Any]] = {
     "evenodd_factors": _parse_int_list,
     "mad_positive_items": _parse_int_list,
@@ -385,7 +378,6 @@ _OPTION_CONVERTERS: dict[str, Callable[[Any], Any]] = {
     "infrequency_expected_responses": _parse_float_list,
     "missing_item_indices": _parse_int_list,
     "infrequency_acceptable_ranges": _parse_range_list,
-    # An explicitly empty list must not silently select the unsplit or legacy scorer.
     "irv_split_points": partial(
         _parse_configured_int_list, option="--irv-split-points", noun="split point"
     ),
@@ -395,13 +387,8 @@ _OPTION_CONVERTERS: dict[str, Callable[[Any], Any]] = {
     "reverse_keyed_items": partial(_parse_configured_int_list, option="--reverse-keyed-items"),
 }
 
-# IndexOptions fields that are not copied from a same-named CLI destination.
-# The applicability mask option names a file that is loaded after the matrix.
 _CLI_EXCLUDED_FIELDS = frozenset({"missing_applicable_mask"})
 
-# Values that handlers check only while loading data or later; configuration files
-# check them first so errors name the key. Only screening thresholds are INDEX=VALUE
-# entries; composite and timing thresholds are numbers that argparse already parsed.
 _CONFIG_VALUE_CHECKS: dict[str, Callable[[Any], object]] = {
     **_OPTION_CONVERTERS,
     "item_columns": _parse_name_list,
@@ -1439,13 +1426,11 @@ def _run_composite(args: argparse.Namespace) -> int:
             args.data, args.indices, args.strict
         )
         weights = _parse_weights(args.weight)
-        # Error metadata in composite archives follows the composite registry.
         enabled = composite_index_names()
         errors = {name: message for name, message in archive_errors.items() if name in enabled}
         unsupported: Literal["error", "drop"] = "drop" if args.skip_unsupported else "error"
         skipped = [name for name in saved_scores if name not in enabled]
         if args.skip_unsupported and skipped:
-            # Name dropped screen-only scores without corrupting structured standard output.
             print(
                 f"warning: skipped indices that are not composite-enabled: {', '.join(skipped)}",
                 file=sys.stderr,
@@ -1476,7 +1461,7 @@ def _run_composite(args: argparse.Namespace) -> int:
     else:
         indices = args.indices
         if args.method == "best_subset" and indices is not None:
-            # Warn here: the library DeprecationWarning is hidden from console-script users.
+            # Warn here because the library DeprecationWarning is hidden from console-script users.
             print(
                 "warning: --indices is ignored with --method best_subset; "
                 "this will become an error",
@@ -1563,7 +1548,6 @@ def _run_response_time(args: argparse.Namespace) -> int:
     else:
         saved_decision = None
         metric = args.metric
-        # Reject an impossible effort cutoff before any input is read.
         _check_effort_cutoff(metric, args.threshold)
         matrix, respondent_ids = _load_matrix_from_args(args)
         scores, direction = _score_response_times(
@@ -1577,7 +1561,6 @@ def _run_response_time(args: argparse.Namespace) -> int:
             effort_max_threshold=args.effort_max_threshold,
         )
 
-    # Saved timing decisions are preserved unless a new cutoff is requested.
     if saved_decision is not None and args.threshold is None and args.percentile is None:
         cutoff, flags = saved_decision
     else:
@@ -1590,7 +1573,6 @@ def _run_response_time(args: argparse.Namespace) -> int:
             args.percentile,
             direction=direction,
             default_percentile=95.0 if direction == "high" else 5.0,
-            # Fixed RTE cutoffs are strict, like response_time_effort_flag().
             inclusive_threshold=metric != "effort",
         )
     report = ResponseTimeReport(scores, flags, metric, direction, cutoff, respondent_ids)

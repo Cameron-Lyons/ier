@@ -65,12 +65,12 @@ _validation / _flagging    ← shared input checks and threshold helpers
   common weight units. Instability triggers bounded respondent batches that scale
   numerator products and, for means, available weight totals independently.
   Maximum repairs compare product signs, exponents, and mantissas before
-  converting the winner, allowing oversized negative contributions to be
+  converting the winner, so oversized negative contributions can be
   discarded. Exact scalar arithmetic repairs severe cancellation and subnormal
   rounding. Final sums and maxima outside the finite float range raise a
   contextual error; respondents below the requested coverage minimum retain
-  `NaN`. Calibrations retain only scalar metadata between components, allowing
-  repair without another complete respondent-by-index matrix. Single-component
+  `NaN`. Calibrations retain only scalar metadata between components, so
+  repair runs without another complete respondent-by-index matrix. Single-component
   reductions own their output buffer, and means omit the cancelling weight.
   Unweighted mean summaries reuse coverage counts as their denominator.
   Ordinary component calibration also returns its availability mask, using a
@@ -87,7 +87,7 @@ _validation / _flagging    ← shared input checks and threshold helpers
   boundary for integer conversion, matrix bounds, and equal cardinality. Their
   bounded numeric kernels therefore receive exact pairs and never discard a
   trailing configured item.
-- **Correlation workspaces.** Row correlations used by even–odd, person-total,
+- **Correlation workspaces.** Row correlations used by even-odd, person-total,
   psychometric consistency, and individual reliability scoring use bounded
   respondent batches. Two
   paired observations use their relative order directly; longer vectors use
@@ -156,8 +156,8 @@ details.
 
 Composite standardization is resolved before either aggregate-only or detailed
 scoring begins. The same boolean is passed to the public scoring API and written
-to text, JSON, and NPZ metadata, avoiding a second calculation or inference from
-the resulting values. CSV intentionally remains a respondent-only table.
+to text, JSON, and NPZ metadata. This avoids a second calculation or inference
+from the resulting values. CSV intentionally remains a respondent-only table.
 
 Optional composite flagging runs after aggregate scoring and reuses that score
 vector. Cutoff resolution and boolean comparison use the same shared helpers as
@@ -191,7 +191,7 @@ diagnostic cutoffs. `screen(thresholds=...)` accepts fixed cutoffs when a survey
 or validation study provides them, while `screen(percentiles=...)` tunes
 sample-relative tail sensitivity by index. Results retain the actual cutoff,
 its fixed/percentile/presence source, and the requested tail percentile. See
-[Threshold Guidance](thresholds.md).
+[Threshold guidance](thresholds.md).
 
 Sample cutoffs use linear interpolation at rank `(n - 1) * percentile / 100`
 among available scores. The shared selector partitions an owned observation
@@ -212,7 +212,7 @@ When comparing to R packages, align NA policy first.
 
 The opt-in `missing_rate` index separates observed missingness from survey
 applicability. A fixed `missing_item_indices` subset works through registry and
-command-line scoring. Python callers can additionally provide a Boolean
+command-line scoring. Python callers can also provide a Boolean
 respondent-by-item applicability mask; its false cells do not contribute to
 either the missing count or denominator. A zero denominator yields `NaN`, which
 the shared flagging policy leaves unflagged.
@@ -227,8 +227,8 @@ batches; missing-response scoring selects applicability cells within the same
 batch instead of copying the entire selected mask. Attention checks compare
 selected items together and write directly into a single result vector.
 Expected attention-check answers are prepared once in the response dtype for
-integer inputs, retaining adjacent categories near signed and unsigned 64-bit
-limits. Fractional and out-of-range answers cannot match integer responses;
+integer inputs so adjacent categories near signed and unsigned 64-bit
+limits stay distinct. Fractional and out-of-range answers cannot match integer responses;
 integer answers that the floating comparison dtype cannot represent cannot
 match rounded neighboring responses. Integer and boolean response batches
 skip missing-value scans and use complete-check denominators for every policy.
@@ -268,7 +268,7 @@ batches separate already infinite scores from finite scaled arithmetic, then
 repair rows in their original order. Sums and maxima report unrepresentable
 eligible results with the respondent index; negative infinite maximum candidates
 can lose to finite winners, and raw means retain IEEE infinite-value behavior.
-`composite_probability()` applies a logistic transform for convenience — it is
+`composite_probability()` applies a logistic transform for convenience. It is
 **not** a calibrated probability of carelessness. Do not treat it as a
 posterior or diagnostic probability without your own validation study. Its
 shared piecewise NumPy kernel evaluates positive and negative values separately,
@@ -382,12 +382,12 @@ per implementation (same seed, Python, NumPy, and BLAS settings as above):
 Use `benchmarks/bench_sequence_scoring.py --respondents 100000 --missing-rate 0
 --operations markov screen` to reproduce the complete-response workload, and
 `--missing-rate 0.1` for omissions. Whole-workflow gains depend on the other
-indices: missing-data screening timing varied between runs, with this alternating
+indices. Missing-data screening timing varied between runs, with this alternating
 comparison measuring 876.4 ms before and 919.2 ms after and unchanged 63.40 MiB
 peak allocation. Small response scales benefit most; 64- and 65-state inputs
 showed little timing change. Allocation tracing remains separate from timing.
 
-Even–odd consistency reduces factor correlations directly into respondent-level
+Even-odd consistency reduces factor correlations directly into respondent-level
 sums and valid-factor counts. Correlation kernels use centered row workspaces and
 contraction reductions, so peak allocation does not grow with the factor count.
 Split IRV similarly accumulates section deviations inside bounded respondent
@@ -428,7 +428,7 @@ underflow range for an item with responses far below its largest one are
 recomputed exactly from their shared rows with the complete reduction, which
 bounds the remaining error near `eps / 1e-2`. Ordinary responses take none of
 these repairs. Pairs need three shared respondents. The moments are finished in
-place: peak workspace is the four item-by-item accumulators, Boolean pair masks
+place. Peak workspace is the four item-by-item accumulators, Boolean pair masks
 of one byte per pair, and bounded blocks. Transposed finishing steps run in
 row-batch slices, and each block's cross-product update allocates at most four
 row-batch budgets (8 MiB by default), so a full item-by-item product is formed
@@ -438,12 +438,12 @@ when every item is usable. Pairwise respondent scoring reuses the
 row-correlation kernel over each respondent's answered pairs. Centering no
 longer copies the full response matrix, while the item-by-item output still
 needs quadratic space in item count.
-Cross-products are normalized directly, avoiding the covariance divisor that
+Cross-products are normalized directly, which avoids the covariance divisor that
 cancels in a correlation. Constant candidates are verified against their original
 observations and left undefined without repeating the full matrix calculation.
 Other overflow, underflow, and variance very small relative to an item's mean
 trigger bounded power-of-two rescaling. That path subtracts a sample observation
-before accumulating the mean, preserving small differences. Real and complex inputs
+before accumulating the mean to preserve small differences. Real and complex inputs
 share this policy; complex component scales avoid overflowing their magnitude.
 Shared item means also accumulate in double precision, skip masked reductions for
 complete blocks, and repair overflowing finite means using bounded rescaling. This keeps
@@ -475,7 +475,7 @@ largest terms combine first to preserve a small residual. Rounded reflection
 remainders, exceptional cancellation, and subnormal or overflowing normalized
 ratios receive exact scalar repairs before final conversion. Semantic consistency
 batches row deviations alongside those pair reductions and can divide before
-restoring units, preserving finite ratios when the raw difference mean exceeds
+restoring units so ratios stay finite when the raw difference mean exceeds
 float range. Native subnormal means and exceptional normalized ratios also
 receive exact row repairs before final rounding. MAD restores original units,
 including infinity for an unrepresentable mean difference.
@@ -484,7 +484,7 @@ retains exact scale bounds, including fractional endpoints. Only the bounded
 exceptional path uses Python integer arithmetic, and its means are rounded after
 averaging and optional normalization.
 Ordinary integer categories use native signed differences when safe. Selected
-pair buffers are released before the next block, avoiding overlapping allocations.
+pair buffers are released before the next block to avoid overlapping allocations.
 Mahalanobis scoring uses the same row budget for missing-value detection,
 complete-case means, centered covariance accumulation, and quadratic-form
 evaluation. Complete-case selection happens inside each block, so enabling
@@ -500,21 +500,21 @@ Split-half individual reliability generates the established seeded item splits
 once, then reuses each bounded respondent block across them. The shared correlation
 kernel centers owned selection buffers in place for both complete and missing
 responses. Exceptional rows recover their original paired values from the input
-block before rescaling, keeping source data unchanged. Missing-value detection
+block before rescaling so source data stay unchanged. Missing-value detection
 runs once per input block, and profiles with constant observed responses are
 excluded before evaluating splits. Seeded split generation remains unchanged;
 paired reductions retain each respondent's valid-split count.
-Undefined Spearman–Brown corrections remain unavailable instead of
+Undefined Spearman-Brown corrections remain unavailable instead of
 propagating infinity into screening or composites.
 For exactly two observed pairs, including wider rows with missing responses,
 the kernel obtains exact correlations from the relative ordering of each pair.
 This avoids feeding rounded near-perfect negative correlations into the
-Spearman–Brown correction.
+Spearman-Brown correction.
 Wider large-integer profiles shift by their observed minimum before conversion
 to double precision. Unsigned differences preserve the full signed and unsigned
-64-bit range; missing partners are excluded when choosing that minimum. Even–odd
+64-bit range; missing partners are excluded when choosing that minimum. Even-odd
 scoring retains the original integer matrix until its bounded correlation work.
-Half-scale even–odd scoring and scale-aware split-half reliability share one
+Half-scale even-odd scoring and scale-aware split-half reliability share one
 bounded kernel. Equally sized half-scale groups are gathered item position first,
 so a single exact row-mean reduction covers every group of a respondent batch
 with long vector operations instead of one narrow reduction per factor. The
@@ -525,7 +525,7 @@ Complete-response onset detection derives stable sliding-window variability
 from rolling means and bounded deviation buffers. Windows of at least 16 items
 use cumulative first and second moments for integer-valued responses only when
 all sums, squares, and products remain exact in double precision. The variance
-numerator is formed before division, preserving constant-window variability
+numerator is formed before division, which preserves constant-window variability
 without cancellation. Other values retain the direct deviation calculation.
 Large integer responses shift before floating-point conversion, and integer
 blocks skip missing-value and infinity scans. Its changepoint test retains
@@ -538,7 +538,7 @@ is centered before accumulating moments to avoid cancellation from a common
 baseline. Exceptionally large finite responses are scaled by powers of two;
 logarithmic statistic comparisons retain the variance floor in the original
 response units without overflowing or losing candidate ordering.
-Person–total correlation calculates item-profile means and respondent
+Person-total correlation calculates item-profile means and respondent
 correlations in bounded batches as well. The shared kernel accepts the index's
 undefined-correlation policy, so constant person or item profiles remain
 unavailable rather than being assigned a synthetic score.
@@ -570,8 +570,8 @@ in native integer arithmetic when the complete total fits double precision
 exactly. Exceptional 64-bit means sum high and low 32-bit parts separately,
 combine only their reduced totals as Python integers, and round after division.
 Their deviations use exact unsigned distances from each row's minimum before
-conversion, preserving adjacent observations at large baselines without storing
-a full object-valued response matrix.
+conversion. This preserves adjacent observations at large baselines without
+storing a full object-valued response matrix.
 Acquiescence normalizes observations before averaging when finite scale widths
 overflow, are subnormal, or are very small relative to the baseline. Large integer
 observations subtract an exact integer endpoint before conversion to float.
@@ -588,7 +588,7 @@ retaining constant subnormal scales. Explicit bounds are compared in double
 precision even with single-precision response arrays. Integer proportions skip
 missing scans, and the combined summary reuses these prepared comparisons.
 Response-time summaries use the same reductions. Row medians own one bounded
-buffer: incomplete rows are sorted with missing values last, while wide complete
+buffer. Incomplete rows are sorted with missing values last, while wide complete
 rows use one partition and, for even lengths, the maximum of the lower half.
 Strict reductions exclude incomplete rows before copying responses. Midpoint
 arithmetic preserves large finite and subnormal results, promotes single-precision
@@ -611,7 +611,7 @@ NumPy 2.3.5, row-contiguous input):
 Reproduce the workload with `benchmarks/bench_response_checks.py --checks 40`.
 Timing excludes allocation tracing. Attention checks trade additional bounded
 workspace for throughput; missing-rate scoring reduces temporary allocation.
-Results depend on layout and selection: column-contiguous all-item missing rates
+Results depend on layout and selection. Column-contiguous all-item missing rates
 were about 7% slower in the local comparison, while still using less memory.
 Use `--order F` and `--checks 2` to explore these cases.
 
@@ -621,7 +621,7 @@ All statistical functionality is available in the NumPy-only base install.
 Chi-square quantiles use direct normal/exponential special cases for one or two
 degrees of freedom, with the two-degree array path evaluated by NumPy. General
 extreme lower tails are solved in logarithmic coordinates using the shared
-gamma series, preserving probabilities and quantiles below the normal floating-point
+gamma series, which preserves probabilities and quantiles below the normal floating-point
 range. These cases follow the [NIST gamma identities](https://dlmf.nist.gov/8.4);
 regression tests include independently calculated high-precision lower-tail values.
 Array quantiles solve the remaining probabilities with shared safeguarded Newton
@@ -643,7 +643,7 @@ for measurement details and historical-comparison guidance.
   JSON under `tests/fixtures/parity/`.
 - Detection-rate simulation: `benchmarks/bench_detection.py`.
 - Throughput microbench: `benchmarks/bench_screen.py`.
-- Multi-factor even–odd throughput and memory: `benchmarks/bench_evenodd.py`.
+- Multi-factor even-odd throughput and memory: `benchmarks/bench_evenodd.py`.
 - Psychometric synonym missing-data throughput and memory: `benchmarks/bench_psychsyn.py`.
 - Predefined semantic/MAD pair throughput and memory: `benchmarks/bench_pair_differences.py`.
 - Mahalanobis covariance and distance throughput and memory: `benchmarks/bench_mahad.py`.
@@ -652,7 +652,7 @@ for measurement details and historical-comparison guidance.
   Guttman errors: `benchmarks/bench_person_fit.py`.
 - Split-half reliability throughput and memory: `benchmarks/bench_reliability.py`.
 - Carelessness-onset throughput and memory: `benchmarks/bench_onset.py`.
-- Person–total correlation throughput and memory: `benchmarks/bench_person_total.py`.
+- Person-total correlation throughput and memory: `benchmarks/bench_person_total.py`.
 - Row-wise response reduction throughput and memory: `benchmarks/bench_row_reductions.py`.
 - Missing-response and attention-check throughput and memory, including item
   subsets and applicability masks: `benchmarks/bench_response_checks.py`.

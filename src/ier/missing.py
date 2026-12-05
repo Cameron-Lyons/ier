@@ -10,7 +10,12 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import ArrayLike
 
-from ier._flagging import threshold_flags, validate_percentile, validate_threshold
+from ier._flagging import (
+    INDEX_FLAG_DIRECTIONS,
+    threshold_flags,
+    validate_percentile,
+    validate_threshold,
+)
 from ier._row_statistics import row_slices
 from ier._validation import MatrixLike, validate_item_indices, validate_matrix_input
 
@@ -125,6 +130,6 @@ def missing_rate_flag(
         scores,
         threshold=threshold,
         percentile=percentile,
-        direction="high",
+        direction=INDEX_FLAG_DIRECTIONS["missing_rate"],
     )
     return scores, flags

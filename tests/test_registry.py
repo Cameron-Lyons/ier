@@ -66,7 +66,6 @@ class TestIndexCatalog(unittest.TestCase):
         )
         self.assertEqual(catalog["evenodd"]["required_options"], ("evenodd_factors",))
         self.assertEqual(catalog["evenodd"]["alternative_options"], ())
-        # Either answer form configures infrequency, so neither is strictly required.
         self.assertEqual(catalog["infrequency"]["required_options"], ("infrequency_item_indices",))
         self.assertEqual(
             catalog["infrequency"]["alternative_options"],
@@ -206,7 +205,7 @@ class TestParallelIndexScoring(unittest.TestCase):
                     np.zeros((2, 2)),
                     ["irv"],
                     IndexOptions(),
-                    workers=workers,  # type: ignore[arg-type]
+                    workers=workers,
                 )
 
     def test_duplicate_indices_are_rejected_before_scoring(self) -> None:
@@ -254,12 +253,9 @@ class TestRegistryOptionWiring(unittest.TestCase):
         count_message = "num_split must be a positive integer"
         for options, message in [
             (IndexOptions(irv_num_split=0), count_message),
-            # True and 1.0 equal 1 but are not section counts; they must not
-            # silently select the unsplit computation.
             (IndexOptions(irv_num_split=True), count_message),
             (IndexOptions(irv_num_split=cast("Any", 1.0)), count_message),
             (IndexOptions(irv_num_split=cast("Any", 2.0)), count_message),
-            # The count is validated even when split points select the sections.
             (
                 IndexOptions(
                     irv_num_split=cast("Any", np.bool_(True)), irv_split_points=[0, 4, 12]
@@ -283,7 +279,6 @@ class TestRegistryOptionWiring(unittest.TestCase):
         expected = longstring_scores(self.data, avg=True)
         result = screen(self.data, indices=["avgstr", "longstring"])
         np.testing.assert_array_equal(result["scores"]["avgstr"], expected)
-        # Only the respondents with a long straightlined run have high averages.
         flagged = set(np.flatnonzero(result["flags"]["avgstr"]).tolist())
         self.assertTrue(flagged)
         self.assertLessEqual(flagged, set(range(5)))
@@ -367,7 +362,6 @@ def survey() -> np.ndarray:
 
 @pytest.mark.parametrize("name", list(INDEX_REGISTRY))
 def test_every_registered_scorer_runs_through_screen(name: str, survey: np.ndarray) -> None:
-    # Ht is defined for dichotomous items only; score agreement with the upper categories.
     data = np.where(np.isnan(survey), np.nan, survey > 3) if name == "ht" else survey
     result = screen(data, indices=[name], options=_CONFIGURED)
 
@@ -484,7 +478,6 @@ def test_custom_specs_require_one_option_from_each_alternative_group() -> None:
 
 
 def test_infrequency_has_no_custom_required_error() -> None:
-    # The catalog metadata alone defines the enforced configuration.
     spec = INDEX_REGISTRY["infrequency"]
     assert spec.required_error is None
     catalog = index_catalog()["infrequency"]

@@ -1,4 +1,4 @@
-# API Reference
+# API reference
 
 Every name below is importable from the package root, for example
 `from ier import screen, irv_flag`.

@@ -30,7 +30,6 @@ def row_correlations(
         return np.full(n_rows, np.nan)
 
     correlations = np.empty(n_rows)
-    # Include the per-row moments and masks when batching narrow matrices.
     for start, stop in row_slices(n_rows, max(n_columns, 16)):
         correlations[start:stop] = _row_correlations_block(
             left[start:stop, :n_columns],
@@ -81,7 +80,6 @@ def _row_correlations_block(
         return _two_pair_correlations(left_values, right_values, zero_variance=zero_variance)
     n_rows = len(left_values)
     if has_missing is None:
-        # Broadcast profiles contain the same observations in every row.
         right_sample = right_values[:1] if right_values.strides[0] == 0 else right_values
         has_missing = bool(np.isnan(left_values).any() or np.isnan(right_sample).any())
 
@@ -104,8 +102,6 @@ def _row_correlations_block(
 
     original_right = right_values
     if not has_missing and right_values.strides[0] == 0 and restore is None and rescale:
-        # A complete common profile needs only one mean, centered vector, and
-        # norm. Covariance and normalization broadcast it across respondents.
         right_values = right_values[:1]
 
     left_dtype = (
@@ -176,7 +172,6 @@ def _row_correlations_block(
         left_squares = np.einsum("ij,ij->i", left_centered, left_centered)
         right_squares = np.einsum("ij,ij->i", right_centered, right_centered)
         usable = (left_squares > 0) & (right_squares > 0)
-        # Dividing by each norm avoids overflow/underflow in their product.
         correlations: np.ndarray = np.divide(
             covariance,
             np.sqrt(left_squares),

@@ -265,7 +265,6 @@ class TestGuttman(unittest.TestCase):
         """Test missing responses leave all remaining ordered pairs available."""
         data = [[1, np.nan, 3, 2], [3, 2, np.nan, 1]]
         result = guttman(data)
-        # Easiest-first order is columns 2, 0, 1, 3; each row keeps 3 valid pairs.
         np.testing.assert_allclose(result, [1.0 / 3.0, 0.0])
 
     def test_sparse_categorical_fast_path_matches_pairwise_definition(self) -> None:
@@ -306,7 +305,6 @@ class TestGuttman(unittest.TestCase):
         """Test the bounded-memory fallback on continuous-style response data."""
         n_items = 70
         increasing = np.arange(n_items, dtype=float)
-        # Item means fall left to right, so the increasing row reverses every pair.
         data = np.vstack([increasing, -3.0 * increasing])
         result = guttman(data, normalize=False)
         np.testing.assert_array_equal(result, [n_items * (n_items - 1) / 2, 0.0])
@@ -479,7 +477,6 @@ class TestIndividualReliability(unittest.TestCase):
                 for call in correlations.call_args_list
             )
         )
-        # One-row blocks can change NumPy's reduction order at the last few bits.
         np.testing.assert_allclose(result, expected, rtol=0.0, atol=1e-14)
         np.testing.assert_array_equal(data, original)
 
@@ -494,7 +491,7 @@ class TestIndividualReliability(unittest.TestCase):
                     "n_splits must be a positive integer",
                 ),
             ):
-                individual_reliability(data, n_splits=n_splits)  # type: ignore[arg-type]
+                individual_reliability(data, n_splits=n_splits)
 
 
 class TestU3Poly(unittest.TestCase):
@@ -857,14 +854,14 @@ class TestInfrequency(unittest.TestCase):
         ]
         for kwargs, message in cases:
             with self.subTest(kwargs=kwargs), self.assertRaisesRegex(ValueError, message):
-                infrequency(data, **kwargs)  # type: ignore[arg-type]
+                infrequency(data, **kwargs)
 
         with self.assertRaisesRegex(ValueError, "nonnegative"):
             infrequency_flag(data, [0], [5], threshold=-0.1)
         with self.assertRaisesRegex(ValueError, "between 0 and 1"):
             infrequency_flag(data, [0], [5], threshold=1.1, proportion=True)
         with self.assertRaisesRegex(ValueError, "proportion must be a boolean"):
-            infrequency_flag(data, [0], [5], proportion=1)  # type: ignore[arg-type]
+            infrequency_flag(data, [0], [5], proportion=1)
 
 
 class TestLongstringPattern(unittest.TestCase):

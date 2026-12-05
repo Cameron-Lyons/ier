@@ -52,7 +52,6 @@ def _write_fixture(
             prefix = f"r{respondent}," if id_column else ""
             row = rows[respondent % 5]
             if blank_cells:
-                # Rotate one blank item through the first, middle, and last positions.
                 cells = row.split(",")
                 cells[respondent % n_items] = ""
                 row = ",".join(cells)

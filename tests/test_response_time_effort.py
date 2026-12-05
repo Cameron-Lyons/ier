@@ -10,7 +10,6 @@ import pytest
 
 from ier import response_time_effort, response_time_effort_flag
 
-# NT10 thresholds: 10% of the item means 20, 40, 40/3 (one missing time), and 60.
 _TIMES = np.array(
     [
         [20.0, 40.0, 8.0, 60.0],
@@ -65,13 +64,11 @@ def test_normative_fraction_scales_the_item_means() -> None:
     scores = response_time_effort(_TIMES, normative_fraction=0.5)
     thresholds = 0.5 * np.array([20.0, 40.0, 40 / 3, 60.0])
     np.testing.assert_array_equal(scores, _reference(_TIMES, thresholds)[0])
-    # Thirty seconds equals the doubled third threshold and is not rapid.
     assert scores.tolist() == [1.0, 0.75, 2 / 3, 1.0]
 
 
 def test_maximum_threshold_caps_normative_and_explicit_thresholds() -> None:
     times = np.array([[15.0, 2.0], [250.0, 3.0], [235.0, 1.0]])
-    # The first item's NT10 threshold is 50 / 3; a cap of 10 keeps 15 seconds effortful.
     assert response_time_effort(times).tolist() == [0.5, 1.0, 1.0]
     assert response_time_effort(times, max_threshold=10).tolist() == [1.0, 1.0, 1.0]
     assert response_time_effort(times, [20.0, 2.5], max_threshold=Fraction(3)).tolist() == [
@@ -91,7 +88,6 @@ def test_shared_and_per_item_thresholds_are_supported() -> None:
     ]
     per_item = np.array([2.0, 4.0, np.nan, 0.0])
     scores, rapid = response_time_effort(_TIMES, per_item, return_item_flags=True)
-    # Unavailable and nonpositive thresholds exclude their items from every denominator.
     assert scores.tolist() == [1.0, 0.5, 0.5, 1.0]
     assert not rapid[:, 2:].any()
     negative = response_time_effort(-_TIMES, thresholds=[-1.0, 5.0, 5.0, 5.0])
@@ -120,7 +116,6 @@ def test_explicit_infinite_thresholds_exclude_their_items(infinity: Any) -> None
 def test_maximum_threshold_caps_infinite_thresholds() -> None:
     capped = response_time_effort(_TIMES, [np.inf, 4.0, np.nan, -np.inf], max_threshold=25.0)
     np.testing.assert_array_equal(capped, response_time_effort(_TIMES, [25.0, 4.0, np.nan, -1.0]))
-    # An infinite time makes the second normative threshold infinite; both are capped at 10.
     times = np.array([[12.0, np.inf], [30.0, 1.0]])
     normative = response_time_effort(times, max_threshold=10.0)
     explicit = response_time_effort(times, [2.0, np.inf], max_threshold=10.0)
@@ -148,7 +143,6 @@ def test_unanswered_rows_and_items_are_unavailable() -> None:
         ]
     )
     scores, rapid = response_time_effort(times, return_item_flags=True)
-    # The second item has no times and therefore no normative threshold.
     np.testing.assert_array_equal(scores, [1.0, np.nan, 0.5, 1.0])
     assert rapid.tolist() == [
         [False, False, False],
@@ -176,7 +170,6 @@ def test_integer_and_single_precision_times_match_double_precision() -> None:
 
 def test_single_precision_times_compare_with_double_precision_thresholds() -> None:
     times = np.array([[0.1, 1.0], [0.1, 1.0]], dtype=np.float32)
-    # float32(0.1) exceeds the double threshold 0.1, so it is not rapid.
     assert response_time_effort(times, thresholds=0.1).tolist() == [1.0, 1.0]
     assert response_time_effort(times, thresholds=float(np.float32(0.1)) + 1e-12).tolist() == [
         0.5,

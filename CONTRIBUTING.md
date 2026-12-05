@@ -2,7 +2,7 @@
 
 Thanks for contributing. This document covers local setup, quality checks, and release flow.
 
-## Development Setup
+## Development setup
 
 ### Recommended (`uv`)
 
@@ -25,7 +25,7 @@ Development dependencies are split into `test`, `integration`, `lint`, `docs`,
 Polars compatibility checks; `uv sync --all-groups` installs the complete
 contributor environment.
 
-## Run Quality Checks
+## Run quality checks
 
 Run the unified suite before opening a PR:
 
@@ -227,7 +227,7 @@ The psychometric synonym benchmark measures scoring, item discovery with
 selection, `--missing-mode scattered` to spread omissions across items, and
 `--order F` for column-contiguous responses.
 
-The even–odd benchmark accepts `--factor-items` and `--factors` to compare narrow
+The even-odd benchmark accepts `--factor-items` and `--factors` to compare narrow
 and wide factor definitions, and `--order F` for column-contiguous inputs. Its
 correctness check accounts for respondents without enough complete item pairs,
 including fully missing data.
@@ -306,8 +306,8 @@ Both artifacts are installed into isolated environments
 with only runtime dependencies, then tested with known screening scores,
 compressed CSV input, JSON and NPZ CLI output, respondent IDs, and archive
 reload/reflagging. Timing smoke checks also remove the original input, re-export
-saved medians, and reflag them in place, preserving IDs and missing scores while
-checking fixed-cutoff equality and percentile ties independently.
+saved medians, and reflag them in place. They preserve IDs and missing scores
+while checking fixed-cutoff equality and percentile ties independently.
 CI also downloads the built artifacts into a job with no repository checkout,
 extracts the bundled source-distribution tests and their support files, and
 installs locked integration tools without installing the source project. It
@@ -324,7 +324,7 @@ before creating a release or publishing a package.
 See [docs/architecture.md](docs/architecture.md) for registry design, flagging
 policy, NA handling, and composite score caveats.
 
-## Pull Request Expectations
+## Pull request expectations
 
 - Add or update tests for behavioral changes.
 - Keep public docs/examples aligned with API changes.
@@ -333,14 +333,14 @@ policy, NA handling, and composite score caveats.
 - Version bumps in `pyproject.toml` are required when `src/` changes
   (docs/CI-only PRs do not need a bump; use the `no-version-bump` label to skip).
 
-## Release Process
+## Release process
 
 The repository supports two release paths:
 
-- Tag-based GitHub release workflow (`vX.Y.Z`) — runs the full CI suite, then
+- Tag-based GitHub release workflow (`vX.Y.Z`) runs the full CI suite, then
   produces artifacts and a GitHub Release. The tag must exactly match
   `v<project.version>` from `pyproject.toml`.
-- Publish workflow (`Publish to PyPI`) — runs tests, validates artifacts, then uploads to
+- Publish workflow (`Publish to PyPI`) runs tests, validates artifacts, then uploads to
   TestPyPI/PyPI. Release-triggered publishes enforce the same tag/version match.
 
 ### Publish to TestPyPI
@@ -359,7 +359,7 @@ A release created by the tag workflow uses GitHub's default token, which does
 not trigger the separate release-event publish workflow. After tagging, dispatch
 `Publish to PyPI` manually when the package should be published.
 
-## Versioning Policy
+## Versioning policy
 
 - Use semantic versioning (`MAJOR.MINOR.PATCH`).
 - Prerelease project versions must also represent Python prereleases. Use

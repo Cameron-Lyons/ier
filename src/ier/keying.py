@@ -77,11 +77,9 @@ def reverse_score(
         scale_max=_validate_bound(scale_max, "scale_max"),
     )
     if bounds is None:
-        # Every response is missing, so there is nothing to recode.
         return np.array(x_array, dtype=float)
     lower, upper = bounds
     if not (math.isfinite(lower) and math.isfinite(upper)):
-        # Only an inferred endpoint can be infinite here: the data contain infinity.
         raise ValueError("scale bounds must be finite; infinite responses cannot be reversed")
 
     observed_min, observed_max = _selected_extremes(x_array, selected)
@@ -108,13 +106,10 @@ def _selected_extremes(
     maxima = []
     for start, stop in row_slices(len(x), len(selected)):
         block = x[start:stop, selected]
-        # NaN-ignoring reductions; an all-missing selection has nothing to check.
         minima.append(np.fmin.reduce(block, axis=None))
         maxima.append(np.fmax.reduce(block, axis=None))
     if x.dtype.kind in "biu":
-        # Compare exact integer extremes before any conversion can round them.
         return min(int(value) for value in minima), max(int(value) for value in maxima)
-    # Exact Python values keep the bounds from rounding to the input precision.
     return (
         _exact_value(np.fmin.reduce(np.array(minima))),
         _exact_value(np.fmax.reduce(np.array(maxima))),
@@ -125,7 +120,6 @@ def _exact_value(value: np.floating) -> float | Fraction:
     """Return a NumPy floating scalar as an exactly equal Python number."""
     as_float = float(value)
     if not math.isfinite(as_float) or as_float == value:
-        # Wider values beyond float64 range compare like the infinity they round to.
         return as_float
     return Fraction(*value.as_integer_ratio())
 
@@ -150,7 +144,6 @@ def _reverse_integers(
     else:
         data_min, data_max = int(np.iinfo(x.dtype).min), int(np.iinfo(x.dtype).max)
     candidates = [x.dtype] if x.dtype.kind in "iu" else []
-    # Signed data excludes the unsigned candidates, whose minimum is zero.
     candidates += map(np.dtype, ("u1", "i1", "u2", "i2", "u4", "i4", "u8", "i8"))
     dtype = next(
         (
@@ -162,14 +155,11 @@ def _reverse_integers(
         None,
     )
     if dtype is None:
-        # Unsigned 64-bit responses and a negative bound share no integer dtype.
         return None
     result = x.astype(dtype)
-    # Responses lie within the bounds, so each recoded value fits the result dtype.
     work_dtype: type = np.int64
     width = len(selected)
     if abs(lower) + abs(upper) > 2**62:
-        # Python integers cost several times an int64, so their batches are narrower.
         work_dtype, width = object, 8 * width
     for start, stop in row_slices(len(x), width):
         values: np.ndarray = x[start:stop, selected].astype(work_dtype, copy=False)
@@ -184,21 +174,15 @@ def _repair_integer_reflections(
     exact_bounds = float(lower) == lower and float(upper) == upper
     if exact_bounds and x.dtype.itemsize < 8:
         return
-    # Both bounds are dyadic, so a power-of-two denominator puts each reflection
-    # over an exact integer numerator; integer true division rounds it once.
     endpoints = Fraction(lower) + Fraction(upper)
-    # Python numbers cost several times a float64, so these batches are narrower.
     for start, stop in row_slices(len(x), 8 * len(selected)):
         values = x[start:stop, selected]
         if exact_bounds:
-            # Integers up to 2**53 convert exactly, so their float reflections are
-            # already rounded once; only larger responses were rounded beforehand.
             inexact = values > 2**53
             if x.dtype.kind == "i":
                 inexact |= values < -(2**53)
             rows, columns = np.nonzero(inexact)
         else:
-            # The float reflection used rounded bounds, so recompute every response.
             rows, columns = np.indices(values.shape).reshape(2, -1)
         if len(rows):
             responses = values[rows, columns].astype(object)
@@ -222,11 +206,7 @@ def _reverse_floats(result: np.ndarray, selected: np.ndarray, bounds: tuple[floa
     assert exact is not None
     halved = not math.isfinite(reflection)
     if halved:
-        # Same-signed endpoints near the float64 limit: halving is exact at these
-        # magnitudes and keeps the endpoint sum finite.
         reflection, remainder, _ = _reflection_parameters((bounds[0] / 2, bounds[1] / 2))
-    # Bounded row batches keep the working arrays small whatever the matrix size;
-    # the error-free sums hold about eight batch-sized arrays at once.
     width = len(selected) if remainder == 0 else 8 * len(selected)
     for start, stop in row_slices(len(result), width):
         values = result[start:stop, selected]
@@ -252,20 +232,13 @@ def _reflect_negated(
     a mask of the rare sums that must be rounded exactly instead, or None.
     """
     if remainder == 0:
-        # An exactly representable endpoint sum leaves one IEEE addition, which
-        # already rounds each exact reflection once.
         values += reflection
         return values, None
-    # Error-free sums give reflection + remainder - value exactly as
-    # recoded + residual + correction_error, with recoded rounded once.
     reflected, error = _two_sum(reflection, values)
     correction, correction_error = _two_sum(remainder, error)
     del error
     recoded, residual = _two_sum(reflected, correction)
     del reflected, correction
-    # A rounded correction matters only when it can carry the exact value across a
-    # rounding midpoint of recoded; those rare values are rounded exactly instead.
-    # The gap toward zero is the narrower one, so half of it bounds both midpoints.
     magnitude = np.abs(recoded)
     half_gap = magnitude - np.nextafter(magnitude, 0)
     del magnitude

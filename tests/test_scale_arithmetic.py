@@ -202,10 +202,8 @@ def test_extreme_pair_scoring_matches_decimal(
 def test_semantic_ratio_preserves_mean_differences_beyond_float_range() -> None:
     data = np.array([[1.5e308, -1.5e308], [1e308, -1e308]])
     np.testing.assert_array_equal(semantic_syn(data, [(0, 1)]), [-1, -1])
-    # One overflowing difference and one zero difference have a finite average.
     data = np.array([[1e308, -1e308, 0, 0]])
     np.testing.assert_allclose(semantic_syn(data, [(0, 1), (2, 3)]), [1 - np.sqrt(2)], rtol=1e-14)
-    # Even the mean difference can exceed float64 while its standardized ratio fits.
     data = np.array([[1.5e308, -1.5e308, 1.5e308, -1.5e308, 1.5e308, 1.5e308]])
     np.testing.assert_allclose(
         semantic_syn(data, [(0, 1), (2, 3), (4, 5)]), [1 - np.sqrt(2)], rtol=1e-14
