@@ -131,8 +131,6 @@ def test_compression_preserves_members_decisions_and_in_place_replay(
         if command.startswith("composite")
         else "screen-scores"
     )
-    # Replacing the compressed source in place must close the reader first,
-    # preserve decisions, and remain reusable without the original CSV.
     stdout = StringIO()
     with patch("sys.stdout", stdout):
         assert main([replay, str(compressed), "--format", "json", *_arguments(replay)]) == 0

@@ -141,7 +141,6 @@ def test_wrong_format_npy_is_rejected_before_decoding_its_payload(
 ) -> None:
     destination = tmp_path / "large-matrix.npz"
     with destination.open("wb") as stream:
-        # Declares an irrelevant 8 GB matrix without actually storing its data.
         np.lib.format.write_array_header_1_0(
             stream,
             {"descr": "<f8", "fortran_order": False, "shape": (1_000_000_000,)},
@@ -181,8 +180,6 @@ def test_invalid_shape_is_rejected_before_numpy_allocates_payload(
     read_array = np.lib.format.read_array
 
     def guarded_read(stream: Any, *args: Any, **kwargs: Any) -> np.ndarray:
-        # Do not actually allocate the claimed 8 GB (or overflowed product).
-        # The real container must be rejected before NumPy reaches this decoder.
         assert stream.name != f"{member}.npy", "invalid payload reached NumPy allocation"
         return read_array(stream, *args, **kwargs)
 
@@ -282,8 +279,6 @@ def test_zero_width_metadata_is_rejected_before_python_list_materialization(
         else {"respondent_ids": np.asarray(["A", "B"])}
     )
     header = io.BytesIO()
-    # NumPy preserves U0 in its NPY reader. The empty binary payload would
-    # otherwise permit a billion Python strings to be created by .tolist().
     np.lib.format.write_array_header_1_0(
         header, {"descr": "<U0", "fortran_order": False, "shape": (1_000_000_000,)}
     )
@@ -376,8 +371,6 @@ def test_forged_zip_uncompressed_size_cannot_authorize_numpy_allocation(
     central_offset = damaged.rindex(member_name.encode()) - 46
     assert damaged[central_offset : central_offset + 4] == b"PK\x01\x02"
     declared_size = len(header.getvalue()) + 800_000_000
-    # Both ZIP headers now agree with the NPY shape. The physical member still
-    # contains only its valid NPY header, with the original (valid) checksum.
     damaged[local_offset + 22 : local_offset + 26] = declared_size.to_bytes(4, "little")
     damaged[central_offset + 24 : central_offset + 28] = declared_size.to_bytes(4, "little")
     destination.write_bytes(damaged)
@@ -536,7 +529,6 @@ def test_decompressed_stream_length_must_match_npy_header(
         open_member = archive.zip.open
 
         def altered(name: Any, *args: Any, **kwargs: Any) -> io.BytesIO:
-            # Emulate a decoder that disagrees with the central directory size.
             with open_member(name, *args, **kwargs) as member:
                 return io.BytesIO(change(member.read()))
 
@@ -566,7 +558,6 @@ def test_bad_deflated_member_checksum_has_contextual_corruption_error(
     damaged = bytearray(destination.read_bytes())
     central_offset = damaged.rindex(member_name.encode()) - 46
     assert damaged[central_offset : central_offset + 4] == b"PK\x01\x02"
-    # The decoded payload is intact; only its recorded CRC-32 disagrees.
     damaged[central_offset + 16] ^= 1
     destination.write_bytes(damaged)
     with pytest.raises(ValueError, match=f"member {member} cannot be read:.*CRC"):

@@ -27,8 +27,6 @@ from ier._statistics import logistic_transform
 from ier._validation import MatrixLike, validate_matrix_input, validate_score_array
 
 _LZ_BATCH_ELEMENTS = 10_240
-# The ability solver iterates only on unresolved rows, so larger batches
-# amortize per-iteration overhead without recomputing converged rows.
 _LZ_THETA_BATCH_ELEMENTS = 65_536
 _MIN_PROBABILITY = 1e-10
 _MAX_PROBABILITY = 1 - _MIN_PROBABILITY
@@ -36,8 +34,6 @@ _MIN_LOG_ODDS = math.log(_MIN_PROBABILITY / (1 - _MIN_PROBABILITY))
 _MAX_LOG_ODDS = math.log(_MAX_PROBABILITY / (1 - _MAX_PROBABILITY))
 _MIN_LOG_ODDS_EXACT = Fraction(_MIN_LOG_ODDS)
 _MAX_LOG_ODDS_EXACT = Fraction(_MAX_LOG_ODDS)
-# Away from zero, float64 spacing is at least 2**-533 at this boundary.
-# Two parameters and a discrimination above it cannot form a subnormal product.
 _SMALL_PARAMETER = 2.0**-480
 
 
@@ -193,8 +189,6 @@ def _dichotomize(x: np.ndarray) -> np.ndarray:
     lower, upper = np.nanmin(x), np.nanmax(x)
     comparison: np.ufunc = np.greater
     if x.dtype.kind in "iu":
-        # An integer is above the exact midpoint iff it is above its floor.
-        # Python arithmetic preserves labels near either 64-bit limit.
         midpoint = np.asarray([(int(lower) + int(upper)) // 2], dtype=x.dtype)
     else:
         with np.errstate(over="ignore", under="ignore", invalid="ignore"):
@@ -204,8 +198,6 @@ def _dichotomize(x: np.ndarray) -> np.ndarray:
             midpoint = np.asarray([center], dtype=x.dtype)
         center = midpoint[0]
         if np.isfinite(center):
-            # A midpoint rounded upward can equal an observed category that is
-            # strictly above the true midpoint. Include that category as well.
             exact_center = (
                 Fraction(*lower.as_integer_ratio()) + Fraction(*upper.as_integer_ratio())
             ) / 2
@@ -235,7 +227,6 @@ def _estimate_discrimination(x: np.ndarray, na_rm: bool = True) -> np.ndarray:
     a = np.ones(n_items)
     total_score = row_sum(x, ignore_nan=na_rm)
 
-    # A missing total invalidates every correlation under the strict policy.
     if not np.isfinite(total_score).all() or np.min(total_score) == np.max(total_score):
         return a
 
@@ -255,7 +246,6 @@ def _estimate_discrimination(x: np.ndarray, na_rm: bool = True) -> np.ndarray:
 
     covariance = np.zeros(n_items)
     score_variance = np.zeros(n_items)
-    # Budget both centered matrices; each item's totals use its observed respondents.
     for start, stop in row_slices(len(x), 2 * n_items):
         block = x[start:stop]
         valid = ~np.isnan(block)
@@ -267,7 +257,6 @@ def _estimate_discrimination(x: np.ndarray, na_rm: bool = True) -> np.ndarray:
         score_variance += np.einsum("ij,ij->j", centered_scores, centered_scores)
         del centered_responses, centered_scores
 
-    # Binary responses have centered sum of squares n * p * (1 - p).
     denominator = np.sqrt(score_variance * counts * proportions * (1.0 - proportions))
     usable = denominator > 0
     correlations = np.divide(covariance, denominator, out=np.zeros(n_items), where=usable)
@@ -319,15 +308,9 @@ def _ml_theta_batch(
     if scaled:
         estimates = _initial_scaled_theta(active_responses, a, b, estimates, valid)
 
-    # Iterate only on unresolved rows. A root beyond the bracket bisects toward
-    # it for dozens of steps after the rest of the batch converges. Every row
-    # reduction is independent, so dropping resolved rows from the workspace
-    # leaves each estimate bit-identical.
     pending = np.flatnonzero(interior)
     lower = np.full(len(pending), -4.0)
     upper = np.full(len(pending), 4.0)
-    # Saturated predictors and tiny moments are valid finite-model limits.
-    # Unrepresentable Newton steps fall back to the safeguarded bracket.
     with np.errstate(over="ignore", under="ignore"):
         a_squared = None if scaled else a**2
         for _ in range(64):
@@ -371,9 +354,6 @@ def _ml_theta_batch(
             changes = np.abs(candidates - estimates)
             if step_scales is not None:
                 changes *= np.maximum(step_scales, 1.0)
-            # Score-converged rows keep their current estimates; step-converged
-            # rows keep their candidates. Float32 and float16 binary inputs start
-            # in their own precision, so round each iterate back to it.
             np.copyto(candidates, estimates, where=score_converged)
             estimates = candidates.astype(estimates.dtype, copy=False)
             resolved = score_converged | (changes <= 1e-12)
@@ -390,8 +370,6 @@ def _ml_theta_batch(
                 if not isinstance(valid, bool):
                     valid = valid[unresolved]
 
-    # Score-converged rows and rows still moving after the iteration budget
-    # keep their latest estimates.
     theta[pending] = estimates
     return theta
 
@@ -446,8 +424,6 @@ def _scaled_theta_steps(
         information = np.sum(
             normalized**2 * probabilities * (1 - probabilities), axis=1, where=valid
         )
-        # Separate exponents prevent score/information from overflowing before
-        # division by the discrimination scale restores representable steps.
         score_mantissa, score_exponent = np.frexp(score)
         information_mantissa, information_exponent = np.frexp(information)
         scale_mantissa, scale_exponent = np.frexp(scales)
@@ -502,9 +478,6 @@ def _compute_lz_batch(
     possible_overflow, possible_underflow = (
         _parameter_extremes(a, b, theta) if parameter_extremes is None else parameter_extremes
     )
-    # Finite calibrated parameters can overflow their difference even when
-    # multiplication by a small discrimination yields ordinary log-odds.
-    # Products can also round to zero before the common lz scale cancels.
     with np.errstate(over="ignore", under="ignore", invalid="ignore"):
         log_odds = np.subtract(theta[:, None], b)
         overflowed_differences = np.isinf(log_odds) if possible_overflow else None
@@ -525,9 +498,6 @@ def _compute_lz_batch(
     np.clip(prob, _MIN_PROBABILITY, _MAX_PROBABILITY, out=prob)
     np.clip(log_odds, _MIN_LOG_ODDS, _MAX_LOG_ODDS, out=log_odds)
 
-    # The centered Bernoulli identity avoids subtracting two nearly equal
-    # log-likelihood sums. Retain the predictor instead of reconstructing its
-    # log-odds from probabilities that can round to exactly 0.5.
     scales = np.max(np.abs(log_odds), axis=1, where=valid, initial=0.0)
     with np.errstate(under="ignore"):
         np.divide(log_odds, scales[:, None], out=log_odds, where=scales[:, None] != 0)
@@ -537,8 +507,6 @@ def _compute_lz_batch(
             _repair_scaled_log_odds(
                 log_odds[row], a, b, theta[row], valid if isinstance(valid, bool) else valid[row]
             )
-    # Common scaling cancels in lz and keeps tiny log-odds from losing variance
-    # when squared. The same scratch matrix serves both moment reductions.
     with np.errstate(under="ignore"):
         scratch = responses - prob
         scratch *= log_odds

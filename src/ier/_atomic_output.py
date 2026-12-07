@@ -31,7 +31,6 @@ def atomic_output_path(path: Path) -> Generator[Path, None, None]:
 
     destination = path.resolve(strict=False) if path.is_symlink() else path
     with TemporaryDirectory(prefix=".ier-output-", dir=destination.parent) as directory:
-        # Keep the requested suffix so aliases still select the same compressor.
         staged_path = Path(directory) / path.name
         yield staged_path
         if mode is not None:

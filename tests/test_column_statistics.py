@@ -99,7 +99,6 @@ def test_extreme_column_means_match_decimal(
     original = data.copy()
     data.flags.writeable = False
     expected = [_decimal_mean(column, ignore_nan=ignore_nan) for column in data.T]
-    # Force both within-block and between-block overflow cases.
     for budget in [12, 100]:
         with patch("ier._row_statistics._ROW_BATCH_ELEMENTS", budget):
             actual = column_mean(data, ignore_nan=ignore_nan)

@@ -18,7 +18,7 @@ from decimal import Decimal, localcontext
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._pair_statistics import validate_paired_item_indices
 from ier._row_statistics import row_mean, row_slices
 from ier._validation import MatrixLike, resolve_scale_bounds, validate_matrix_input
@@ -116,7 +116,6 @@ def acquiescence(
                     try:
                         np.add(left, right, out=left)
                     except FloatingPointError:
-                        # Restore values before averaging the complete endpoints.
                         values = x_array[start:stop, paired_indices]
                     else:
                         left *= 0.5
@@ -127,7 +126,6 @@ def acquiescence(
                 if np.any(missing):
                     np.copyto(values[:, :n_pairs], np.nan, where=missing)
                     np.copyto(values[:, n_pairs:], np.nan, where=missing)
-            # Average both endpoints directly; individual pair sums may overflow.
             raw_scores[start:stop] = (
                 _normalized_row_mean(values, scale_min, scale_max, ignore_nan=na_rm)
                 if normalize_first
@@ -163,7 +161,6 @@ def _normalized_row_mean(
             offsets = np.asarray(values, dtype=float) * 0.5 - lower * 0.5
             width = upper * 0.5 - lower * 0.5
         elif values.dtype.kind in "iu":
-            # Subtract the exact endpoint before converting adjacent large integers.
             origin = int(lower) if float(lower).is_integer() else lower
             offsets = np.asarray(values.astype(object) - origin, dtype=float)
         else:
@@ -172,8 +169,6 @@ def _normalized_row_mean(
     means = row_mean(offsets, ignore_nan=ignore_nan)
     overflowed = np.any(np.isinf(offsets) & np.isfinite(values), axis=1)
     if np.any(overflowed):
-        # Explicit very narrow bounds can make finite out-of-range responses
-        # unrepresentable as proportions, even when their normalized mean is small.
         with localcontext() as context:
             context.prec = 800
             lo, hi = Decimal(lower), Decimal(upper)
@@ -234,6 +229,11 @@ def acquiescence_flag(
         na_rm=na_rm,
     )
 
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["acquiescence"],
+    )
 
     return scores, flags

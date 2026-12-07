@@ -286,7 +286,6 @@ def test_non_array_inputs_raise_type_error_everywhere(scorer: Callable, data: An
     with pytest.raises(TypeError, match=re.escape(ARRAY_LIKE_MESSAGE)) as caught:
         scorer(data)
 
-    # Callers that previously caught ValueError for these inputs still do.
     assert isinstance(caught.value, ValueError)
 
 
@@ -325,7 +324,7 @@ _USER_LIST_OPTIONS = IndexOptions(
 @pytest.mark.parametrize("name", sorted(INDEX_REGISTRY))
 def test_user_list_matrices_are_accepted_by_every_registered_index(name: str) -> None:
     data = np.random.default_rng(7).integers(1, 6, size=(30, 8))
-    if name == "ht":  # Ht is defined for dichotomous items only.
+    if name == "ht":
         data = (data > 3).astype(np.int64)
     user_list = UserList(UserList(row) for row in data.tolist())
     scorer = INDEX_REGISTRY[name].scorer
@@ -408,10 +407,10 @@ def test_item_indices_accept_integer_protocol_values_and_detect_their_duplicates
 )
 def test_item_index_errors_name_the_callers_parameter(items: list[object], message: str) -> None:
     with pytest.raises(ValueError) as caught:
-        validate_item_indices(items, 3, name="items")  # type: ignore[arg-type]
+        validate_item_indices(items, 3, name="items")
     assert str(caught.value) == message
     with pytest.raises(ValueError, match=message.replace("items", "item_indices")):
-        validate_item_indices(items, 3)  # type: ignore[arg-type]
+        validate_item_indices(items, 3)
 
 
 def test_integer_options_accept_numpy_integers() -> None:

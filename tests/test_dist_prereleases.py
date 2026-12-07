@@ -50,7 +50,6 @@ def test_real_setuptools_artifacts_accept_only_their_project_version(
     _verify_wheel(wheel, project, SOURCES)
     _verify_sdist(sdist, project, SOURCES, support_files={})
 
-    # A different SemVer cannot pass merely because the artifact itself is valid.
     wrong_project = project | {"version": "9.9.9-rc.1"}
     with pytest.raises(ValueError, match="missing required files"):
         _verify_wheel(wheel, wrong_project, SOURCES)

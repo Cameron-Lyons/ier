@@ -88,12 +88,12 @@ def test_numeric_scalar_bound_containers_remain_supported(bounds: dict[str, obje
 )
 def test_midpoint_tolerance_rejects_nonfinite_or_nonscalar_values(value: object) -> None:
     with pytest.raises(ValueError, match="tolerance"):
-        midpoint_responding([[1, 3, 5]], 1, 5, tolerance=value)  # type: ignore[arg-type]
+        midpoint_responding([[1, 3, 5]], 1, 5, tolerance=value)
 
 
 @pytest.mark.parametrize("value", [np.array(0.5), Decimal("0.5"), Fraction(1, 2)])
 def test_midpoint_tolerance_accepts_real_numeric_scalars(value: object) -> None:
     np.testing.assert_array_equal(
-        midpoint_responding([[1, 2, 3, 4, 5]], 1, 5, tolerance=value),  # type: ignore[arg-type]
+        midpoint_responding([[1, 2, 3, 4, 5]], 1, 5, tolerance=value),
         [1 / 5],
     )

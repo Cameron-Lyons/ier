@@ -1,4 +1,4 @@
-# Screening Workflow
+# Screening workflow
 
 `screen()` runs multiple IER indices, applies flagging rules, and returns a
 structured result.
@@ -168,7 +168,7 @@ items silently.
 
 Supply raw agreement responses for both item polarities. Negative items are not
 reverse-scored when measuring acquiescence (see
-[Hinz et al., 2007](https://pmc.ncbi.nlm.nih.gov/articles/PMC2736523/)). On a 1–5
+[Hinz et al., 2007](https://pmc.ncbi.nlm.nih.gov/articles/PMC2736523/)). On a 1 to 5
 scale, agreeing with all items scores 1, disagreeing with all items scores 0, and
 agreeing with one polarity while disagreeing with the other scores 0.5.
 
@@ -411,7 +411,7 @@ and missing-token options apply only to the response file.
 - Most indices use percentile thresholds (`percentile=95` by default).
 - High-direction indices flag above the percentile; low-direction indices flag
   below `100 - percentile`.
-- Sample cutoffs use linear interpolation among available scores, retaining
+- Sample cutoffs use linear interpolation among available scores and keep
   finite cutoffs even for extreme score units. Retained score arrays keep their
   original order; missing scores remain unflagged.
 - Override individual tail settings with
@@ -419,12 +419,12 @@ and missing-token options apply only to the response file.
   convention as the global setting, and unspecified indices retain the global
   percentile.
 - Pass fixed cutoffs with `thresholds={"irv": 0.25, "longstring": 8}`. Fixed
-  thresholds are inclusive: high-direction scores at or above the cutoff and
+  thresholds are inclusive. High-direction scores at or above the cutoff and
   low-direction scores at or below the cutoff are flagged. Other indices keep
   using the configured percentile.
 - An index cannot have both fixed and percentile overrides. Presence-mode indices
   accept neither. Results retain every cutoff's source and requested percentile.
-- `onset` uses presence flagging: any detected changepoint is flagged.
+- `onset` uses presence flagging, so any detected changepoint is flagged.
 - `consensus_flags` marks respondents flagged by at least `min_flags` indices.
   Use `screen(..., min_flags=1)` for single-index workflows.
 
@@ -476,8 +476,8 @@ ier response-time timings.csv --metric effort --effort-max-threshold 10 --format
 Direct timing metrics and consistency scores use low-tail flagging. Mixture
 probabilities use high-tail flagging. Fixed thresholds include equality; derived
 percentile cutoffs exclude ties, matching the other public flagging workflows.
-Response time effort (`--metric effort`) also uses the low tail but follows
-`response_time_effort_flag()`: it flags RTE strictly below a fixed 0.90 unless
+Response time effort (`--metric effort`) also uses the low tail and follows
+`response_time_effort_flag()`. It flags RTE strictly below a fixed 0.90 unless
 `--threshold` or `--percentile` supplies another cutoff.
 Retained direct scores use `direction="low"` by default; pass `direction="high"`
 for mixture probabilities. This sensitivity path never recomputes row summaries
@@ -560,7 +560,7 @@ in `.gz`, `.bz2`, or `.xz` are compressed or decompressed transparently with no
 optional package. CSV rows and JSON respondent arrays are emitted in bounded
 chunks across all destinations.
 
-JSON output is standards-compliant: unavailable or non-finite scores and summary
+JSON output is standards-compliant, so unavailable or non-finite scores and summary
 statistics are encoded as `null`. CSV output represents non-finite scores as empty
 cells so numeric columns remain compatible with spreadsheet and statistics tools.
 NPZ output preserves those values and typed flags exactly; its versioned layout is

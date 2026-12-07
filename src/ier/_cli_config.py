@@ -9,7 +9,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
     from pathlib import Path
 
-# Actions that a configuration file cannot set.
 _UNCONFIGURABLE_DESTS = frozenset({"help", "config", argparse.SUPPRESS})
 
 
@@ -59,7 +58,6 @@ def _config_actions(parser: argparse.ArgumentParser) -> dict[str, argparse.Actio
 
 def _read_document(path: Path) -> dict[str, Any]:
     """Load one TOML document, reporting syntax errors with the file path."""
-    # Only runs that read a configuration file pay for importing the parser.
     import tomllib  # noqa: PLC0415
 
     with path.open("rb") as handle:
@@ -68,7 +66,6 @@ def _read_document(path: Path) -> dict[str, Any]:
         except (tomllib.TOMLDecodeError, UnicodeDecodeError) as err:
             raise ValueError(f"invalid TOML in {path}: {err}") from err
         except RecursionError as err:
-            # The parser recurses into each nested array and inline table.
             raise ValueError(
                 f"invalid TOML in {path}: arrays or tables are nested too deeply"
             ) from err
@@ -193,7 +190,6 @@ def _apply_config_file(
         action = actions.get(key.replace("-", "_"))
         if action is None:
             raise ValueError(f"unknown option '{key}' in {where}")
-        # Spellings and destination names alias one option; TOML only rejects exact repeats.
         first = first_keys.setdefault(action, key)
         if first != key:
             raise ValueError(
@@ -202,7 +198,6 @@ def _apply_config_file(
         keys_by_dest.setdefault(action.dest, []).append(key)
         tokens.extend(_option_tokens(action, key, value, where))
 
-    # Without defaults, each parse returns only the options its source supplied.
     for action in subparser._actions:
         action.default = argparse.SUPPRESS
     given = set(vars(parser.parse_args(argv)))
@@ -214,7 +209,6 @@ def _apply_config_file(
     checks = value_checks or {}
     for dest, keys in keys_by_dest.items():
         check = checks.get(dest)
-        # False switches and empty repeatable arrays supply no arguments to check.
         if check is None or dest not in configured:
             continue
         try:

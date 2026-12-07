@@ -52,7 +52,7 @@ from typing import NamedTuple, SupportsFloat
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._row_statistics import row_slices
 from ier._validation import (
     MatrixLike,
@@ -61,13 +61,8 @@ from ier._validation import (
     validate_matrix_input,
 )
 
-# Item steps describe ordinal rating scales. Wider integer ranges, such as
-# identifiers or timings, are rejected before per-category tables are allocated.
 _MAX_CATEGORIES = 1024
-# U3 weights become integers whose absolute sum stays below 2**61, so every
-# partial sum and difference of two sums is exact in int64.
 _WEIGHT_SUM_BITS = 61
-# Ht products reach items**2 * respondents; larger samples use Python integers.
 _HT_INT64_LIMIT = 2**62
 _MISSING_MESSAGE = "data contains missing values. Set na_rm=True to handle them"
 
@@ -152,8 +147,6 @@ def gpoly(
     ranks = _step_ranks(steps.counts)
     table = _step_prefix_sums(ranks)
     codes, totals = _complete_rows(steps)
-    # The k-th passed step at rank t follows t - k failed steps, so the errors
-    # are the passed ranks minus the smallest possible rank sum k(k+1)/2.
     errors = _row_table_sums(codes, table) - _triangular(totals)
     if normalize:
         all_totals = np.arange(ranks.size + 1, dtype=np.int64)
@@ -237,8 +230,6 @@ def u3poly(
 
     weights = _step_weights(steps.counts)
     table = _step_prefix_sums(weights)
-    # The most popular steps form a nested pattern, so the unconstrained
-    # largest weights give the maximum for every total score.
     largest = np.zeros(weights.size + 1, dtype=np.int64)
     np.cumsum(np.sort(weights, axis=None)[::-1], out=largest[1:])
     spreads = largest - _nested_step_extremes(table, maximize=False)
@@ -296,16 +287,13 @@ def ht(x: MatrixLike, na_rm: bool = True) -> np.ndarray:
     item_totals = np.stack(
         [np.zeros(n_items, dtype=np.int64), np.sum(codes, axis=0, dtype=np.int64)], axis=1
     )
-    # Items both answered correctly, summed over every respondent m: x_n . c.
     shared = _row_table_sums(codes, item_totals)
-    # min(r_n, r_m) summed over every respondent m, from the number-correct counts.
     frequencies = np.bincount(totals, minlength=n_items + 1)
     levels = np.arange(n_items + 1, dtype=np.int64)
     by_level = np.cumsum(levels * frequencies) + levels * (n_rows - np.cumsum(frequencies))
     smaller: np.ndarray = by_level[totals]
     if n_rows * n_items * n_items >= _HT_INT64_LIMIT:
         totals, shared, smaller = (values.astype(object) for values in (totals, shared, smaller))
-    # Subtracting each respondent's pairing with itself leaves the m != n sums.
     products = totals * (np.sum(totals) - totals)
     covariances = n_items * (shared - totals) - products
     maxima = n_items * (smaller - totals) - products
@@ -358,8 +346,12 @@ def gpoly_flag(
         na_rm=na_rm,
     )
 
-    # Mirrors INDEX_REGISTRY["gpoly"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["gpoly"],
+    )
 
     return scores, flags
 
@@ -400,8 +392,12 @@ def u3poly_flag(
     """
     scores = u3poly(x, ncat=ncat, scale_min=scale_min, scale_max=scale_max, na_rm=na_rm)
 
-    # Mirrors INDEX_REGISTRY["u3poly_fit"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="high")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["u3poly_fit"],
+    )
 
     return scores, flags
 
@@ -435,8 +431,12 @@ def ht_flag(
     """
     scores = ht(x, na_rm=na_rm)
 
-    # Mirrors INDEX_REGISTRY["ht"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["ht"],
+    )
 
     return scores, flags
 
@@ -489,7 +489,6 @@ def _category_bounds(
     bounds = resolve_scale_bounds(x, scale_min=given_min, scale_max=given_max)
     if bounds is None:
         return None
-    # Given endpoints are already integers; inferred ones are observed responses.
     lower = _integer_bound(bounds[0], name=None)
     upper = _integer_bound(bounds[1], name=None)
     if ncat is not None:
@@ -548,9 +547,6 @@ def _block_categories(
     Missing responses become category -1; the mask is None without them.
     """
     if block.dtype.kind == "f":
-        # Check responses in their own precision: converting extended-precision
-        # values to float64 first could round a fraction to an integer.
-        # fmin and fmax skip missing responses, and NaN never compares below its floor.
         smallest = np.fmin.reduce(block, axis=None)
         largest = np.fmax.reduce(block, axis=None)
         missing = np.isnan(block)
@@ -563,8 +559,6 @@ def _block_categories(
             or np.any(np.floor(block) < block)
         ):
             raise ValueError(message)
-        # In-range integers differ by less than 1024, so subtracting the batch
-        # minimum is exact in every floating dtype, as is the remaining shift.
         categories = block - smallest
         categories += int(smallest) - lower
         if not np.any(missing):
@@ -572,8 +566,6 @@ def _block_categories(
         categories[missing] = -1
         return categories, missing
 
-    # Integer and Boolean responses: compare as Python integers, then shift
-    # by the batch minimum, which the response dtype can always represent.
     smallest, largest = int(np.min(block)), int(np.max(block))
     if smallest < lower or largest > upper:
         raise ValueError(message)
@@ -690,11 +682,9 @@ def _nested_step_extremes(table: np.ndarray, *, maximize: bool) -> np.ndarray:
     by_complete[:, 0] = best_complete[:-1]
     if n_steps > 1:
         partial = ranked[:, 1:-1]
-        # Row q: the partial item ranks after the q best complete items ...
         by_complete[:, 1:] = (
             best_complete[:-1, np.newaxis] + np.maximum.accumulate(partial[::-1], axis=0)[::-1]
         )
-        # ... or ranks among them, and the (q + 1)-th best item completes the set.
         exchanged = np.maximum.accumulate(partial - ranked[:, -1:], axis=0)[:-1]
         np.maximum(
             by_complete[1:, 1:],
@@ -711,7 +701,6 @@ def _observed_step_errors(codes: np.ndarray, ranks: np.ndarray) -> np.ndarray:
     items, levels = np.divmod(order, n_steps)
     levels = (levels + 1).astype(np.int16)
     errors = np.empty(len(codes), dtype=np.int64)
-    # Each batch holds step categories, two masks, and running failure counts.
     for start, stop in row_slices(len(codes), 8 * order.size):
         categories = codes[start:stop][:, items]
         passed = categories >= levels

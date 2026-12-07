@@ -36,7 +36,7 @@ def test_compressed_score_archives_reduce_storage_and_preserve_reuse(
         save_score_archive(
             path,
             scores,
-            result_type=result_type,  # type: ignore[arg-type]
+            result_type=result_type,
             respondent_ids=ids,
             errors=errors,
             compressed=compressed,
@@ -77,8 +77,8 @@ def test_compressed_timing_round_trip_reflags_without_original_data(
         scores,
         flags,
         threshold=0.5,
-        metric=metric,  # type: ignore[arg-type]
-        flag_direction=direction,  # type: ignore[arg-type]
+        metric=metric,
+        flag_direction=direction,
         respondent_ids=ids,
         compressed=True,
     )
@@ -157,7 +157,7 @@ def test_compressed_write_interruption_preserves_destination(
         calls += 1
         if calls == 5:
             raise error("stream interrupted after several compressed members")
-        original_save(*args, **kwargs)  # type: ignore[arg-type]
+        original_save(*args, **kwargs)
 
     with (
         patch("ier.archive.np.save", side_effect=interrupt),
@@ -186,10 +186,10 @@ def test_invalid_compression_option_is_rejected_before_destination_changes(
                 [0.1, 0.2],
                 [True, False],
                 threshold=0.15,
-                compressed=value,  # type: ignore[arg-type]
+                compressed=value,
             )
         else:
-            save_score_archive(path, {"irv": [0.1, 0.2]}, compressed=value)  # type: ignore[arg-type]
+            save_score_archive(path, {"irv": [0.1, 0.2]}, compressed=value)
     assert path.read_bytes() == b"previous complete result"
     assert list(tmp_path.iterdir()) == [path]
 
@@ -198,17 +198,17 @@ def _save(writer: str, path: Path, **options: object) -> None:
     """Write a small archive with one public writer and the given compression options."""
     scores = np.tile([0.1, 0.25, 0.75, np.nan], 256)
     if writer == "score":
-        save_score_archive(path, {"irv": scores}, **options)  # type: ignore[arg-type]
+        save_score_archive(path, {"irv": scores}, **options)
     elif writer == "screen":
         result = screen_scores({"irv": scores}, thresholds={"irv": 0.2})
-        save_screen_archive(path, result, **options)  # type: ignore[arg-type]
+        save_screen_archive(path, result, **options)
     else:
         save_response_time_archive(
             path,
             scores,
             scores <= 0.25,
             threshold=0.25,
-            **options,  # type: ignore[arg-type]
+            **options,
         )
 
 

@@ -1,18 +1,18 @@
 """
 The IRV is the "standard deviation of responses across a set of consecutive item responses for
 an individual" (Dunn, Heggestad, Shanock, & Theilgard, 2018, p. 108). By default, the IRV is
-calculated across all columns of the input data. Additionally it can be applied to different subsets
+calculated across all columns of the input data. It can also be applied to different subsets
 of the data. This can detect degraded response quality which occurs only in a certain section of the
 questionnaire (usually the end). Whereas Dunn et al. (2018) propose to mark persons with low IRV
-scores as outliers - reflecting straightlining responses, Marjanovic et al. (2015) propose to mark
-persons with high IRV scores - reflecting highly random responses
+scores as outliers for straightlining responses, Marjanovic et al. (2015) propose to mark
+persons with high IRV scores for highly random responses.
 """
 
 from itertools import pairwise
 
 import numpy as np
 
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._row_statistics import _row_mean_std_block, row_slices, row_std
 from ier._validation import MatrixLike, validate_integer, validate_matrix_input
 
@@ -79,8 +79,6 @@ def irv(
         return row_std(x_array, ignore_nan=na_rm)
 
     if abs(x_array.strides[0]) < abs(x_array.strides[1]):
-        # Column-contiguous data reduce faster one section at a time. Keep
-        # singleton runs together because they only need finiteness checks.
         separate = []
         for first, last, width in groups:
             if width == 1:
@@ -125,8 +123,12 @@ def irv_flag(
         [False, True, False]
     """
     scores = irv(x, na_rm=na_rm, split=split, num_split=num_split, split_points=split_points)
-    # Mirrors INDEX_REGISTRY["irv"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["irv"],
+    )
     return scores, flags
 
 
@@ -143,11 +145,8 @@ def _split_irv_scores(
         for start, stop in row_slices(len(x), last - first):
             block = x[start:stop, first:last]
             if width == 1:
-                # A finite singleton has zero deviation; an unavailable section
-                # propagates through the respondent's equally weighted mean.
                 scores[start:stop][~np.isfinite(block).all(axis=1)] = np.nan
                 continue
-            # Splitting the column axis preserves views for both array layouts.
             sections = block.reshape(stop - start, -1, width)
             _, deviations = _row_mean_std_block(sections, ignore_nan=ignore_nan)
             with np.errstate(over="ignore", under="ignore"):
@@ -156,7 +155,6 @@ def _split_irv_scores(
                 scores[start:stop] += deviations.sum(axis=1, dtype=float)
     scores /= sum((last - first) // width for first, last, width in groups)
     if scaled:
-        # Rounding at the upper boundary must not turn a finite average infinite.
         np.minimum(scores, np.ldexp(np.finfo(float).max, -1024), out=scores)
         np.ldexp(scores, 1024, out=scores)
         return scores
@@ -202,7 +200,6 @@ def _split_groups(
     num_split = validate_integer(
         num_split, message="num_split must be a positive integer", minimum=1
     )
-    # Extra empty sections do not contribute to IRV; avoid constructing them.
     num_split = min(num_split, n_columns)
     width, extra = divmod(n_columns, num_split)
     boundary = extra * (width + 1)

@@ -131,7 +131,6 @@ def test_damaged_compressed_exports_fail_without_changing_existing_output(
 
 def test_corrupt_gzip_deflate_payload_is_reported_through_cli(tmp_path: Path) -> None:
     payload = bytearray(gzip.compress(b"q1,q2\n1,2\n3,4\n"))
-    # A reserved deflate block type fails inside zlib after a valid gzip header.
     payload[10] = 0b110
     source = tmp_path / "survey.csv.gz"
     source.write_bytes(payload)

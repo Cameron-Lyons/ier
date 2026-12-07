@@ -8,10 +8,7 @@ import numpy as np
 from ier._row_statistics import row_mean
 from ier._validation import validate_integer
 
-# Veltkamp's constant splits a double into halves of at most 26 significant bits.
 _SPLITTER = 2.0**27 + 1
-# Group totals of split halves are exact while a row's nonzero responses span at most
-# this many binary exponents, less the bits of the group size.
 _EXACT_SPAN = 26
 _SMALLEST_NORMAL = float(np.finfo(float).smallest_normal)
 
@@ -73,7 +70,6 @@ class HalfMeans:
         self._high: np.ndarray | None = None
         if block.dtype.kind in "biu":
             return
-        # Item-major rows make every group gather a run of contiguous row copies.
         values = np.array(block.T, dtype=float, order="C")
         missing = np.isnan(values)
         self._missing: np.ndarray | None = None
@@ -90,8 +86,6 @@ class HalfMeans:
         _, lowest = np.frexp(smallest)
         nonzero = np.isfinite(smallest)
         finite = np.isfinite(largest)
-        # A row's nonzero responses span these binary exponents; rows with infinite
-        # responses always take the exact fallback.
         self._span = np.where(nonzero, exponents - lowest, 0)
         if not finite.all():
             self._span[~finite] = _EXACT_SPAN + 1
@@ -99,8 +93,6 @@ class HalfMeans:
         self._widest = int(self._span.max())
         self._exponents: np.ndarray | None = None
         if not (finite.all() and largest.max() < 2.0**900 and smallest.min() >= 2.0**-900):
-            # A power-of-two scale per row keeps every split and product inside the
-            # normal range; means that still fall below it are rounded exactly.
             exponents[~(nonzero & finite)] = 0
             self._exponents = exponents
             with np.errstate(under="ignore"):
@@ -120,8 +112,6 @@ class HalfMeans:
         for members, columns in batches:
             size = len(columns) // len(members)
             if self._high is None:
-                # Every (group, row) pair becomes one row of a column-major matrix, so one
-                # exact reduction accumulates whole item positions with long vector operations.
                 values = self._block.T[columns].reshape(size, -1).T
                 means[:, members] = row_mean(values, ignore_nan=True).reshape(len(members), -1).T
                 continue
@@ -133,7 +123,6 @@ class HalfMeans:
                 low_totals = self._low[columns].reshape(size, -1).sum(axis=0)
                 totals = _rounded_quotients(totals, low_totals, counts)
             else:
-                # Totals of at most 26-bit halves are exact, so one division rounds once.
                 with np.errstate(invalid="ignore"):
                     totals /= counts
             batch_means = totals.reshape(len(members), n_rows).T
@@ -173,8 +162,6 @@ def _rounded_quotients(high: np.ndarray, low: np.ndarray, counts: np.ndarray | i
     distance to any rounding midpoint, unless the mean is one, which is represented.
     """
     divisors = np.maximum(counts, 1).astype(float) if isinstance(counts, np.ndarray) else counts
-    # Knuth's TwoSum: the exact total is total + residual. The inputs are owned
-    # temporaries, so they hold the residual's parts.
     total = high + low
     low_part = total - high
     high -= total - low_part
@@ -182,7 +169,6 @@ def _rounded_quotients(high: np.ndarray, low: np.ndarray, counts: np.ndarray | i
     residual = high
     residual += low
     quotient: np.ndarray = total / divisors
-    # Dekker's product: quotient * divisors is exactly product + product_error.
     product = quotient * divisors
     quotient_high = quotient * _SPLITTER
     quotient_high -= quotient_high - quotient
@@ -192,7 +178,6 @@ def _rounded_quotients(high: np.ndarray, low: np.ndarray, counts: np.ndarray | i
     product_error -= product
     quotient_low *= divisors
     product_error += quotient_low
-    # The exact remainder, total + residual - quotient * divisors, corrects the quotient.
     remainder = total
     remainder -= product
     remainder -= product_error

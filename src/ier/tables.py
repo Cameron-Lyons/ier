@@ -20,7 +20,6 @@ from ier._validation import validate_boolean
 from ier.types import AgreementKind, CompositeSummary, FloatArray, ScreenResult
 
 _AGREEMENT_KINDS = ("overlap", "jaccard", "spearman")
-# Containers without a defined respondent order, or consumed when read.
 _UNORDERED_ID_CONTAINERS: tuple[tuple[type, str], ...] = (
     (AbstractSet, "a set"),
     (Mapping, "a mapping"),
@@ -269,7 +268,6 @@ def _spearman_matrix(scores: Sequence[np.ndarray]) -> FloatArray:
         n_shared = counts[group[0]]
         if n_shared < 3:
             continue
-        # Column-major storage keeps each reusable rank vector contiguous.
         stacked = np.empty((n_shared, len(group)), order="F")
         defined = []
         for column, position in enumerate(group):
@@ -279,7 +277,6 @@ def _spearman_matrix(scores: Sequence[np.ndarray]) -> FloatArray:
             defined.append(varies)
         members = np.asarray(group)
         if len(group) > 1:
-            # Mirror one triangle so separately rounded normalizations stay symmetric.
             rows, columns = np.triu_indices(len(group), 1)
             upper = column_correlations(stacked)[rows, columns]
             correlations[members[rows], members[columns]] = upper
@@ -375,8 +372,6 @@ def index_agreement(
         if values.shape != (n_respondents,):
             raise ValueError(f"{name} result vector must contain one value per respondent")
     if kind == "spearman":
-        # Negating scores reverses their average ranks exactly, so orienting the
-        # low-direction indices only flips the sign of their correlations.
         signs = np.asarray(
             [
                 -1.0

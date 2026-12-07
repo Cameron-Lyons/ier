@@ -87,8 +87,6 @@ def column_mean_order(x: np.ndarray, *, ignore_nan: bool) -> np.ndarray:
     unavailable; with ``ignore_nan=False`` one missing response suffices.
     """
     if x.dtype.kind in "iu":
-        # Rank exact totals before conversion. Float keys retain the same
-        # tie handling as the ordinary floating-point difficulty path.
         _, keys = np.unique(_integer_column_totals(x), return_inverse=True)
         return np.argsort(-keys.reshape(-1).astype(float), kind="stable")
     return np.argsort(-column_mean(x, ignore_nan=ignore_nan), kind="stable")
@@ -125,8 +123,6 @@ def column_mean_profile(x: np.ndarray, *, ignore_nan: bool) -> np.ndarray:
     if means.dtype.itemsize <= 8 and np.max(np.abs(observed_means)) < magnitude * np.sqrt(
         precision.eps
     ):
-        # A small profile after cancellation can coexist with enormous individual
-        # responses. A common float scale would erase the small residual responses.
         _exact_mean_profile(x, means, columns, ignore_nan=ignore_nan)
         return means
     _, exponent = np.frexp(magnitude)
@@ -163,9 +159,6 @@ def column_mean_profile(x: np.ndarray, *, ignore_nan: bool) -> np.ndarray:
     span = np.max(means[columns]) - np.min(means[columns])
     response_span = centered_maximum - centered_minimum
     if means.dtype.itemsize <= 8 and span < response_span * np.sqrt(precision.eps):
-        # Differently ordered cancellation can manufacture item differences,
-        # even when every exact sample mean is identical. Resolve small profile
-        # residuals against the actual centered response scale before correlating.
         _exact_mean_profile(x, means, columns, ignore_nan=ignore_nan)
     return means
 
@@ -237,8 +230,6 @@ def column_correlations(x: np.ndarray) -> np.ndarray:
         unstable = ~np.isfinite(squares) | (squares <= precision.tiny)
         magnitude = np.maximum(np.abs(means.real), np.abs(means.imag))
         relative_deviation = np.sqrt(squares) / np.sqrt(len(x)) / magnitude
-        # Means near a constant baseline can manufacture variance through
-        # rounding. Shift those columns before accumulating their mean instead.
         unstable |= relative_deviation < np.sqrt(precision.eps)
         if np.any(unstable):
             candidates = np.flatnonzero(unstable)
@@ -285,7 +276,6 @@ def pairwise_column_correlations(x: np.ndarray, *, min_pairs: int = 3) -> np.nda
     if x.dtype.kind != "f" or not any(
         np.isnan(x[start:stop]).any() for start, stop in row_slices(len(x), n_items)
     ):
-        # Integer and Boolean responses cannot be missing, so pairs share every row.
         if len(x) < min_pairs:
             return np.full((n_items, n_items), np.nan, dtype=dtype)
         return column_correlations(x)
@@ -320,7 +310,6 @@ def _shared_row_moments(
     sums = np.zeros((n_columns, n_columns), dtype=dtype)
     squares = np.zeros((n_columns, n_columns), dtype=dtype)
     products = np.zeros((n_columns, n_columns), dtype=dtype)
-    # The scaled block, its mask, and its weights share the element budget.
     for start, stop in row_slices(len(x), 3 * n_columns):
         block = (
             np.array(x[start:stop], dtype=dtype, copy=True)
@@ -331,10 +320,6 @@ def _shared_row_moments(
         _ldexp_inplace(block, -exponents)
         pending = ~anchored & np.any(observed, axis=0)
         if np.any(pending):
-            # Earlier blocks contributed nothing to items they never observed. A
-            # block median lies within one standard deviation of the block mean,
-            # and integers stay exact. A sparsely observed first block can still
-            # leave an outlying shift, which the cancellation guard repairs.
             positions = np.flatnonzero(pending)
             candidates = np.where(observed[:, positions], block[:, positions], np.inf)
             candidates.sort(axis=0)
@@ -384,22 +369,17 @@ def _shared_row_correlations(
     n_columns = len(columns)
     precision = np.finfo(products.dtype)
     with np.errstate(invalid="ignore", divide="ignore", over="ignore", under="ignore"):
-        # Covariances replace the cross-products. Transposed operands need a
-        # temporary, so it is filled in bounded row slices.
         for start, stop in row_slices(n_columns, n_columns):
             correction = sums[start:stop] * sums[:, start:stop].T
             correction /= shared[start:stop]
             products[start:stop] -= correction
             del correction
-        # The sums become item i's variance over the rows it shares with item j.
         variances = sums
         del sums
         np.multiply(variances, variances, out=variances)
         variances /= shared
         np.subtract(squares, variances, out=variances)
         enough = shared >= min_pairs
-        # Exact zeros fall below this floor too, so only items whose shifted
-        # responses can underflow when squared are recomputed.
         shared *= precision.tiny / precision.eps
         floor = variances < shared
         del shared
@@ -435,7 +415,6 @@ def _shared_row_correlations(
     correlations[~defined] = np.nan
     del defined
     np.clip(correlations, -1.0, 1.0, out=correlations)
-    # Repair the lower triangle, then mirror it so the result stays symmetric.
     for row, column in zip(*np.nonzero(np.tril(unstable)), strict=True):
         correlations[row, column] = _shared_row_correlation(x, columns[row], columns[column])
     _mirror_lower_triangle(correlations)
@@ -571,7 +550,6 @@ def _repair_column_means(
         del block, valid
     normalized /= counts
     _ldexp_inplace(normalized, exponents)
-    # A rounded mean must remain within the finite component magnitude bound.
     np.clip(normalized.real, -scales, scales, out=normalized.real)
     if np.iscomplexobj(normalized):
         np.clip(normalized.imag, -scales, scales, out=normalized.imag)

@@ -45,7 +45,6 @@ def test_infrequency_needs_item_indices_and_either_answer_form() -> None:
     assert entry["required_options"] == ("infrequency_item_indices",)
     assert entry["alternative_options"] == (_ANSWER_FORMS,)
 
-    # Either form alone satisfies the advertised requirements, even under strict scoring.
     data = np.array([[1, 3, 5, 2], [4, 3, 1, 2], [2, 3, 2, 5]], dtype=float)
     ranges: list[tuple[float, float]] = [(1, 2), (4, float("inf"))]
     for options, expected in [

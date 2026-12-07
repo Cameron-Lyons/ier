@@ -91,7 +91,7 @@ def _write_wheel(path: Path, members: dict[str, bytes], *, update_record: bool =
     with zipfile.ZipFile(path, "w") as archive:
         for name, contents in members.items():
             member = zipfile.ZipInfo(name)
-            # Preserve malformed names verbatim: ZipInfo normalizes backslashes
+            # Preserve malformed names verbatim because ZipInfo normalizes backslashes
             # on Windows and truncates NUL suffixes on every platform.
             member.filename = name
             archive.writestr(member, contents)
@@ -834,8 +834,6 @@ def test_dependency_metadata_supports_pep508_extras_direct_references_and_marker
     metadata["Provides-Extra"] = "fancy-plot"
     _verify_metadata(Path("valid.whl"), metadata, project)
 
-    # Omitting parentheses broadens the optional requirement into a mandatory
-    # dependency for some environments; that change must not pass verification.
     del metadata["Requires-Dist"]
     metadata["Requires-Dist"] = 'demo[fast]!=2,>=1; python_version >= "3.11"'
     metadata["Requires-Dist"] = 'direct @ https://example.com/direct.whl ; sys_platform == "linux"'

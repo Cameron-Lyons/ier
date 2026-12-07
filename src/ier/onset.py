@@ -189,9 +189,6 @@ def _running_inconsistency_complete(x: np.ndarray, window_size: int) -> np.ndarr
     centered = _integer_offsets(x) if large is not None else x.astype(float, copy=True)
     centered -= centered[:, :1]
 
-    # Integer-valued responses permit exact cumulative moments when every sum,
-    # square, and product stays within float64's exact integer range. This avoids
-    # cancellation even in constant windows and eliminates the window-size loop.
     if window_size >= 16:
         limit = np.floor(np.sqrt(2**52 / (x.shape[1] * window_size)))
         if (
@@ -246,8 +243,6 @@ def _shao_zhang_changepoints(
     if n_observations < 3:
         return result
 
-    # Translation preserves the statistic while removing cancellation from a
-    # common baseline, including exactly constant running-variability series.
     series -= series[:, :1]
     prefix_sum = np.cumsum(series, axis=1)
     np.square(series, out=series)
@@ -264,8 +259,6 @@ def _shao_zhang_changepoints(
     if log_scale is None:
         np.maximum(variances, _MIN_VARIANCE, out=variances)
     else:
-        # Preserve the absolute variance floor in the original response units.
-        # Logarithms retain candidate ordering even when ratios exceed float range.
         np.maximum(variances, 0.0, out=variances)
         with np.errstate(divide="ignore"):
             np.log(variances, out=variances)

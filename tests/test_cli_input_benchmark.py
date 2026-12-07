@@ -47,7 +47,6 @@ def checked_benchmark(
                 try:
                     assert not open_handles, "benchmark left file mappings open before cleanup"
                 finally:
-                    # Also clean up the deliberately failing old implementation.
                     for handle in open_handles:
                         handle.close()
 

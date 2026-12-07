@@ -79,7 +79,6 @@ def test_native_pair_means_round_after_normalization(
 
 
 def test_semantic_synonyms_preserve_subnormal_normalized_mean() -> None:
-    # In smallest-float units, the exact variance is 27/16 and pair mean is 1/2.
     observed = [Fraction(value) for value in (3, 2, 0, 0)]
     mean = sum(observed) / len(observed)
     variance = sum((value - mean) ** 2 for value in observed) / len(observed)

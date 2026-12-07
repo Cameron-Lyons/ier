@@ -1011,7 +1011,6 @@ class TestCli(unittest.TestCase):
         self.assertEqual(len(out.read_text(encoding="utf-8").splitlines()), 4)
 
     def test_matrix_loader_converts_rows_incrementally(self) -> None:
-        # Complete numeric rows use the whole-row path; blank cells use the per-cell path.
         for first_row, expected_first in ((["1", "2"], [1.0, 2.0]), (["1", ""], [1.0, np.nan])):
             with self.subTest(first_row=first_row):
                 buffers: list[array[float]] = []

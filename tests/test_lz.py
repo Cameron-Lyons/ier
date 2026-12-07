@@ -341,7 +341,6 @@ def test_missing_batches_match_scalar_rows(na_rm: bool, n_items: int, layout: st
     b = rng.uniform(-3.0, 3.0, n_items)
     expected_theta, expected_scores = _reference_rows(data, a, b, na_rm=na_rm)
 
-    # Cross many batch boundaries, including inputs wider than the element budget.
     with patch("ier.lz._LZ_BATCH_ELEMENTS", 53), patch("ier.lz._LZ_THETA_BATCH_ELEMENTS", 53):
         actual_theta = _estimate_theta(data, a, b, na_rm=na_rm)
         actual_scores = _compute_lz(data, a, b, actual_theta, na_rm=na_rm)
@@ -577,7 +576,6 @@ def test_discrimination_degenerate_items_and_correlation_limits(
 
 
 def test_discrimination_uses_item_specific_total_variance() -> None:
-    # The first item varies only among respondents with identical total scores.
     data = np.array([[1, 0, 0], [0, 1, 0], [np.nan, 1, 1], [np.nan, 0, 0]])
     assert _estimate_discrimination(data)[0] == 1.0
 
@@ -652,7 +650,7 @@ def test_lz_model_reaches_screen_composites_and_the_cli() -> None:
     details = composite_summary(data, indices=["lz", "irv"], options=options, standardize=False)
     np.testing.assert_array_equal(details["indices"]["lz"], rasch)
 
-    failed = screen(data, indices=["lz"], options=IndexOptions(lz_model="3pl"))  # type: ignore[arg-type]
+    failed = screen(data, indices=["lz"], options=IndexOptions(lz_model="3pl"))
     assert failed["errors"] == {"lz": "model must be '1pl' or '2pl'"}
 
     args = _build_parser().parse_args(["screen", "responses.csv", "--lz-model", "1pl"])

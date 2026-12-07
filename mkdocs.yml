@@ -26,17 +26,17 @@ theme:
 
 nav:
   - Home: index.md
-  - Getting Started: getting-started.md
-  - CLI Output Formats: cli-output.md
+  - Getting started: getting-started.md
+  - CLI output formats: cli-output.md
   - Architecture: architecture.md
   - Workflows:
       - Screening: workflows/screening.md
-      - Composite Scores: workflows/composite.md
-  - Index Catalog: indices.md
-  - Threshold Guidance: thresholds.md
-  - R Package Notes: r-comparison.md
+      - Composite scores: workflows/composite.md
+  - Index catalog: indices.md
+  - Threshold guidance: thresholds.md
+  - R package notes: r-comparison.md
   - Changelog: changelog.md
-  - API Reference: api.md
+  - API reference: api.md
 
 plugins:
   - search
@@ -48,7 +48,6 @@ plugins:
             docstring_style: google
             show_source: false
             members_order: source
-            # Each object is its own block under a topic heading on the API page.
             heading_level: 3
             show_root_heading: true
             show_root_full_path: false

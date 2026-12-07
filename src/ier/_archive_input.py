@@ -32,7 +32,6 @@ def read_npz_member(archive: NpzFile, name: str) -> np.ndarray:
         info = archive.zip.getinfo(f"{name}.npy")
 
     with archive.zip.open(info) as member:
-        # NumPy's public format functions do not expose complete annotations.
         read_magic = cast("Callable[[IO[bytes]], tuple[int, int]]", np.lib.format.read_magic)
         version = read_magic(member)
         if version not in {(1, 0), (2, 0), (3, 0)}:
@@ -76,9 +75,6 @@ def read_npz_member(archive: NpzFile, name: str) -> np.ndarray:
         if dtype.itemsize == 0 and element_count:
             raise ValueError("nonempty NPY arrays must have a positive item size")
 
-        # Python integer multiplication avoids the fixed-width overflow used
-        # by NumPy's element count. Check even metadata before decoding: a tiny
-        # ZIP member may claim an enormous shape or string width.
         expected_bytes = element_count * dtype.itemsize
         stored_bytes = info.file_size - member.tell()
         if expected_bytes != stored_bytes:
@@ -87,8 +83,6 @@ def read_npz_member(archive: NpzFile, name: str) -> np.ndarray:
                 f"ZIP member contains {stored_bytes}"
             )
         if info.compress_type == ZIP_STORED:
-            # ZipFile.open also checks compressed bytes against the physical
-            # boundaries of this member. Stored lengths must therefore agree.
             if info.file_size != info.compress_size:
                 raise ValueError("stored ZIP member sizes are inconsistent")
             member.seek(0)

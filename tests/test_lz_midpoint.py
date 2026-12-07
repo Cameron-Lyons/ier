@@ -110,8 +110,6 @@ def test_integer_labels_preserve_exact_midpoint_and_public_scores(
 def _float_categories(dtype: type) -> list[np.ndarray]:
     limit = np.finfo(dtype).max
     tiny = np.finfo(dtype).smallest_subnormal
-    # Both signs of overflow, cancellation, subnormal midpoint rounding, and
-    # adjacent categories whose midpoint rounds onto the upper category.
     return [
         np.asarray([limit / 2, limit * 0.6, limit * 0.8, limit], dtype=dtype),
         np.asarray([-limit, -limit * 0.8, -limit * 0.6, -limit / 2], dtype=dtype),

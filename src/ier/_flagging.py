@@ -2,6 +2,7 @@
 
 import math
 from fractions import Fraction
+from types import MappingProxyType
 from typing import Any
 
 import numpy as np
@@ -9,6 +10,37 @@ import numpy as np
 from ier.types import FlagDirection
 
 _MIN_NORMAL = np.finfo(float).tiny
+
+INDEX_FLAG_DIRECTIONS: MappingProxyType[str, FlagDirection] = MappingProxyType(
+    {
+        "irv": "low",
+        "longstring": "high",
+        "longstring_pattern": "high",
+        "mahad": "high",
+        "psychsyn": "low",
+        "psychant": "high",
+        "person_total": "low",
+        "markov": "low",
+        "missing_rate": "high",
+        "u3_poly": "high",
+        "midpoint": "high",
+        "acquiescence": "high",
+        "guttman": "high",
+        "individual_reliability": "low",
+        "onset": "high",
+        "evenodd": "low",
+        "mad": "high",
+        "lz": "low",
+        "semantic_syn": "low",
+        "semantic_ant": "low",
+        "infrequency": "high",
+        "avgstr": "high",
+        "autocorrelation": "high",
+        "gpoly": "high",
+        "u3poly_fit": "high",
+        "ht": "low",
+    }
+)
 
 
 def _finite_number(value: Any, message: str) -> float:
@@ -61,12 +93,10 @@ def _percentile_threshold(scores: np.ndarray, percentile: float) -> float:
     observed.partition((lower_index, lower_index + 1))
     lower, upper = observed[lower_index : lower_index + 2]
     if observed.dtype.kind in "iu":
-        # Preserve integer differences and round only the interpolated cutoff.
         return float(Fraction(int(lower)) + (int(upper) - int(lower)) * Fraction(fraction))
     left, right = float(lower), float(upper)
     difference = right - left
     if not math.isfinite(difference) or 0 < difference < _MIN_NORMAL:
-        # Exact scalar arithmetic repairs overflowing spans and subnormal ties.
         return float(Fraction(left) + (Fraction(right) - Fraction(left)) * Fraction(fraction))
     return (
         right - difference * (1.0 - fraction) if fraction >= 0.5 else left + difference * fraction
@@ -116,7 +146,6 @@ def threshold_flags(
     cutoff = resolve_threshold(scores, threshold, percentile)
     comparison_cutoff: float | np.ndarray = cutoff
     if scores.dtype.kind in "iu":
-        # Compare integers to an exact integer boundary instead of rounding scores.
         round_up = inclusive if direction == "high" else not inclusive
         boundary = math.ceil(cutoff) if round_up else math.floor(cutoff)
         limits = np.iinfo(scores.dtype)

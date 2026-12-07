@@ -53,7 +53,6 @@ def test_attention_checks_match_scalar_reference(
         denominator = len(observed) if policy == "omit" else len(checks)
         reference.append(failures / denominator if proportion else float(failures))
 
-    # Exercise full batches, the final partial batch, and rows wider than the budget.
     for budget in (3, 13):
         with patch.object(row_statistics, "_ROW_BATCH_ELEMENTS", budget):
             actual = infrequency(data, indices, expected, proportion=proportion, missing=policy)
@@ -200,7 +199,6 @@ def test_missing_rate_workspaces_are_bounded(subset: list[int] | None, use_mask:
 
 
 def test_acceptable_ranges_accept_every_answer_inside_the_range() -> None:
-    # A bogus item accepts either disagreement category; agreement fails.
     responses = [[1], [2], [3], [4], [5]]
     np.testing.assert_array_equal(
         infrequency(responses, [0], acceptable_ranges=[(1, 2)]), [0, 0, 1, 1, 1]
@@ -267,9 +265,9 @@ def test_integer_ranges_stay_exact_at_dtype_extremes(dtype: type, layout: str) -
         data = np.repeat(data, 2, axis=1)[:, ::2]
     data.flags.writeable = False
     ranges = [
-        (low + 1, high),  # Float conversion would round both ends to the extremes.
-        (float(high), math.inf),  # 2**63 or 2**64 is above every category.
-        (-(2**70), low),  # Huge integer bounds clamp to the dtype.
+        (low + 1, high),
+        (float(high), math.inf),
+        (-(2**70), low),
         (high - 1, 2**70),
     ]
     with np.errstate(all="raise"):
@@ -313,8 +311,6 @@ def test_fractional_ranges_round_inward_for_integer_categories() -> None:
 
 @pytest.mark.parametrize("dtype", [np.float16, np.float32])
 def test_single_precision_responses_compare_with_double_precision_bounds(dtype: type) -> None:
-    # The stored response is slightly above 0.3. Rounding the bound to the
-    # response dtype instead would wrongly accept it in the second range.
     data = np.array([[0.3, 0.3, 0.3]], dtype=dtype)
     stored = float(data[0, 0])
     assert stored > 0.3
@@ -329,7 +325,6 @@ def test_unrepresentable_integer_bounds_do_not_admit_float_neighbours(dtype: typ
     assert int(rounded) != base
     data = np.array([[rounded] * 4, [np.inf] * 4, [-np.inf] * 4], dtype=dtype)
     ranges = [(base, base), (base, math.inf), (-math.inf, base), (-(10**400), 10**400)]
-    # Python compares integers with integral or infinite floats exactly.
     exact_rows = [
         [int(value) if np.isfinite(value) else float(value) for value in row] for row in data
     ]
@@ -374,7 +369,7 @@ def test_exactly_one_answer_specification_is_required(
 )
 def test_invalid_acceptable_ranges_raise_clear_errors(ranges: object, message: str) -> None:
     with pytest.raises(ValueError, match=message):
-        infrequency([[1]], [0], acceptable_ranges=ranges)  # type: ignore[arg-type]
+        infrequency([[1]], [0], acceptable_ranges=ranges)
 
 
 def test_acceptable_ranges_accept_numeric_pair_containers() -> None:

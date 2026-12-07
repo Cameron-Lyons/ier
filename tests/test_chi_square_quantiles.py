@@ -27,8 +27,6 @@ _DENSE_PROBABILITIES = np.unique(
     )
 )
 
-# Independent 70-digit Decimal gamma-series evaluation with 110 bisections in
-# log(quantile). Inputs are the exact represented binary float probabilities.
 _LOWER_TAIL_REFERENCE = [
     (4, 1e-50, 2.8284271247461903e-25),
     (4, 1e-250, 2.8284271247461904e-125),
@@ -63,7 +61,6 @@ def test_extreme_lower_tails_match_high_precision_reference(
 
 @pytest.mark.parametrize("probability", [1e-150, 1e-155, 1.4e-162, 1e-200, 1e-320, 5e-324])
 def test_one_degree_of_freedom_retains_subnormal_quantiles(probability: float) -> None:
-    # The lower-tail correction to (pi/2)*p**2 is far below double precision.
     with localcontext() as context:
         context.prec = 60
         half_pi = Decimal("1.570796326794896619231321691639751442098584699687552910487472")
@@ -123,9 +120,9 @@ def test_array_quantiles_match_scalar_values_across_the_domain(df: int) -> None:
 def test_invalid_degrees_fail_even_at_boundaries_and_for_empty_arrays(df: object) -> None:
     for probability in (0.0, 0.5, 1.0):
         with pytest.raises(ValueError, match="degrees_of_freedom.*positive integer"):
-            chi_square_quantile(probability, df)  # type: ignore[arg-type]
+            chi_square_quantile(probability, df)
     with pytest.raises(ValueError, match="degrees_of_freedom.*positive integer"):
-        chi_square_quantiles(np.array([]), df)  # type: ignore[arg-type]
+        chi_square_quantiles(np.array([]), df)
 
 
 @pytest.mark.parametrize("value", [-0.01, 1.01, np.nan, np.inf, -np.inf])
@@ -181,8 +178,6 @@ def test_dense_grid_quantiles_invert_the_independent_scalar_cdf(df: int) -> None
             tail, residual = probability, cdf - probability
         else:
             tail, residual = 1.0 - probability, survival - (1.0 - probability)
-        # Newton stops at a 5e-14 relative tail residual or a 5e-14 relative
-        # step. The CDF also rounds its log-scale terms, which grow with df.
         half = quantile / 2.0
         log_terms = half + shape * abs(math.log(half)) + abs(math.lgamma(shape))
         tolerance = tail * (5e-14 + 2.0 * sys.float_info.epsilon * log_terms)
@@ -300,7 +295,6 @@ def test_array_gamma_pairs_equal_scalar_tails_including_zero(shape: float) -> No
 
 @pytest.mark.parametrize("df", [3, 10, 50])
 def test_small_general_sets_use_the_scalar_solver(df: int) -> None:
-    # Array iterations cost more than scalar solves for a few probabilities.
     for count, array_calls in ((1, 0), (_QUANTILE_ARRAY_MIN_ELEMENTS - 1, 0)):
         probabilities = (np.arange(1, count + 1) - 0.5) / count
         with patch(
@@ -322,7 +316,6 @@ def test_small_general_sets_use_the_scalar_solver(df: int) -> None:
 
 
 def test_few_general_values_among_special_cases_use_the_scalar_solver() -> None:
-    # One degree of freedom solves p <= 1e-8 and p >= 0.1 directly.
     probabilities = np.concatenate((np.linspace(0.1, 0.999, 5000), [1e-9, 0.01, 0.05], [0.0, 1.0]))
     with patch(
         "ier._statistics._chi_square_quantiles_general", wraps=_chi_square_quantiles_general

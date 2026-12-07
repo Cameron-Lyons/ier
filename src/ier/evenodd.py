@@ -6,7 +6,7 @@ from typing import Literal, overload
 import numpy as np
 
 from ier._correlation import row_correlations
-from ier._flagging import threshold_flags
+from ier._flagging import INDEX_FLAG_DIRECTIONS, threshold_flags
 from ier._row_statistics import row_slices
 from ier._scale_halves import (
     HalfMeans,
@@ -81,7 +81,7 @@ def evenodd(
     its odd-position items and the mean of its even-position items, ignoring missing
     responses. The two vectors of factor half means are correlated within each
     respondent across factors, using factors where both halves are available, and the
-    correlation is Spearman–Brown corrected as ``2r / (1 + r)`` and clamped below at -1.
+    correlation is Spearman-Brown corrected as ``2r / (1 + r)`` and clamped below at -1.
     Each half mean is its exact mean rounded once, as R's extended-precision ``mean()``
     computes it, so equal exact half means are identical and the score equals
     ``-careless::evenodd``. Where half means vary only in their last binary digit, R's
@@ -209,8 +209,12 @@ def evenodd_flag(
         ([1.0, -1.0, 1.0], [False, True, False])
     """
     scores = evenodd(x, factors, method=method)
-    # Mirrors INDEX_REGISTRY["evenodd"].flag_direction; importing it here is circular.
-    flags = threshold_flags(scores, threshold=threshold, percentile=percentile, direction="low")
+    flags = threshold_flags(
+        scores,
+        threshold=threshold,
+        percentile=percentile,
+        direction=INDEX_FLAG_DIRECTIONS["evenodd"],
+    )
     return scores, flags
 
 
@@ -218,18 +222,13 @@ def _half_scale_scores(x: np.ndarray, factor_sizes: list[int]) -> tuple[np.ndarr
     """Correlate odd- and even-position factor means across factors, then step them up."""
     bounds = factor_bounds(factor_sizes)
     n_factors = len(bounds)
-    # 1-based odd positions start each factor; 1-based even positions follow them.
     batches = group_batches(
         [np.arange(start + 1, stop, 2) for start, stop in bounds]
         + [np.arange(start, stop, 2) for start, stop in bounds]
     )
     correlations = np.empty(len(x))
     available = np.empty(len(x), dtype=np.intp)
-    # Budget the source rows, their split halves, both half-mean matrices, and the
-    # correlation workspace.
     for start, stop in row_slices(len(x), 2 * x.shape[1] + 4 * n_factors):
-        # Correctly rounded half means are equal whenever their exact means are, so a
-        # profile whose half means do not vary has zero variance, as in careless.
         means = HalfMeans(x[start:stop])(batches, 2 * n_factors)
         even_means, odd_means = means[:, :n_factors], means[:, n_factors:]
         available[start:stop] = np.count_nonzero(

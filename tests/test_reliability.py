@@ -128,7 +128,6 @@ def test_numpy_integer_split_count_is_supported() -> None:
 
 
 def test_valid_negative_reliability_is_not_clipped_to_minus_one() -> None:
-    # Finite negative split correlations can give corrected values below -1.
     data = [[3, 3, 1, 2, 2, 1]]
     expected = _reference(np.asarray(data, dtype=float), 1, 0)
     actual = individual_reliability(data, n_splits=1, random_seed=0)
@@ -165,7 +164,7 @@ def test_infinite_observations_do_not_contaminate_other_splits() -> None:
 @pytest.mark.parametrize("value", [True, np.bool_(True), 0, -1, 1.5, np.float64(3)])
 def test_invalid_split_counts_raise_value_error(value: object) -> None:
     with pytest.raises(ValueError, match="positive integer"):
-        individual_reliability([[1, 2, 3, 4]], n_splits=value)  # type: ignore[arg-type]
+        individual_reliability([[1, 2, 3, 4]], n_splits=value)
 
 
 def test_constant_decimal_profiles_keep_each_indices_zero_variance_policy() -> None:
@@ -216,7 +215,6 @@ def _scalar_correlation(pairs: list[tuple[float, float]]) -> float:
     if len(pairs) < 2 or not all(math.isfinite(a) and math.isfinite(b) for a, b in pairs):
         return math.nan
     first, second = zip(*pairs, strict=True)
-    # Exact moments keep half means that differ only in their last bit meaningful.
     exact1, exact2 = [Fraction(value) for value in first], [Fraction(value) for value in second]
     mean1, mean2 = sum(exact1) / len(exact1), sum(exact2) / len(exact2)
     squares1 = sum((value - mean1) ** 2 for value in exact1)
@@ -303,7 +301,6 @@ def test_scale_aware_reliability_matches_scalar_reference(
 ) -> None:
     data = np.random.default_rng(29).integers(1, 6, size=(23, sum(factors))) * scale
     data[0] = 3
-    # A constant 0.1 profile has identical half means and stays unavailable.
     data[1] = 0.1
     if missing:
         data[::3, 1] = np.nan
@@ -336,8 +333,6 @@ def test_scale_aware_reliability_is_invariant_to_response_scale(scale: float) ->
 
 
 def test_scale_aware_reliability_ignores_decimal_rounding_noise() -> None:
-    # Every split averages repeated 0.7 responses into one half-mean vector whose exact
-    # values do not vary, so no split is usable; rounded sums once scored the row -1.
     data = np.array(
         [
             [0.7] * 8 + [0.7, 0.2],
@@ -387,7 +382,7 @@ def test_integer_seeds_keep_established_split_sequence() -> None:
 
     def spy(x: np.ndarray, left: np.ndarray, right: np.ndarray, **options: object) -> np.ndarray:
         recorded.append((left.copy(), right.copy()))
-        return selected_row_correlations(x, left, right, **options)  # type: ignore[arg-type]
+        return selected_row_correlations(x, left, right, **options)
 
     with patch("ier.reliability.selected_row_correlations", side_effect=spy):
         individual_reliability(data, n_splits=6, random_seed=41)
@@ -452,7 +447,6 @@ def test_single_item_scales_contribute_no_halves() -> None:
 
     np.testing.assert_allclose(actual, expected, rtol=1e-13, atol=1e-13)
     assert np.isfinite(actual).any()
-    # Only singleton scales and one larger scale leave fewer than two half-mean pairs.
     assert np.isnan(individual_reliability(data, n_splits=3, factors=[1, 1, 8])).all()
 
 
@@ -522,7 +516,7 @@ def _exact_reliability(data: np.ndarray, factors: list[int], seed: int) -> tuple
 
     def counted(self: object, block: np.ndarray, *totals: np.ndarray) -> None:
         received.append(len(block))
-        score_block(self, block, *totals)  # type: ignore[arg-type]
+        score_block(self, block, *totals)
 
     with patch.object(_Exact, "__call__", counted):
         scores = individual_reliability(data, n_splits=40, random_seed=seed, factors=factors)
@@ -537,9 +531,9 @@ def _survey(seed: int, shape: tuple[int, int], low: int, high: int, missing: flo
     data = np.clip(np.rint(middle + spread * (latent + rng.normal(size=shape))), low, high)
     data[: shape[0] // 5] = rng.integers(low, high + 1, size=(shape[0] // 5, shape[1]))
     data[rng.random(shape) < missing] = np.nan
-    data[1] = low  # constant
-    data[2] = np.nan  # empty
-    data[3, ::2] = np.nan  # every second item
+    data[1] = low
+    data[2] = np.nan
+    data[3, ::2] = np.nan
     return data
 
 
@@ -576,7 +570,7 @@ def test_exact_integer_scorer_matches_rounded_half_means(
 ) -> None:
     data = _survey(sum(factors) + int(missing * 100), (240, sum(factors)), low, high, missing)
     exact, received = _exact_reliability(data, factors, seed=8)
-    assert received >= 200  # every varying respondent's responses qualify
+    assert received >= 200
     expected = _rounded_reliability(data, factors, seed=8)
     np.testing.assert_array_equal(np.isnan(exact), np.isnan(expected))
     np.testing.assert_allclose(exact, expected, rtol=1e-13, atol=1e-13)
@@ -608,16 +602,16 @@ def test_exact_integer_scorer_accepts_integer_like_dtypes(dtype: type) -> None:
 
 
 def test_exact_scorer_selects_rows_by_their_own_responses() -> None:
-    scorer = _exact_scorer([10, 10])  # half sizes 5: scales 5 complete, 60 with gaps
+    scorer = _exact_scorer([10, 10])
     assert scorer is not None
     block = np.tile(np.arange(1.0, 21.0) % 5 + 1, (7, 1))
-    block[1, 4] = 2.5  # fractional
-    block[2, 4] = np.inf  # infinite
-    block[3, 4] = np.nan  # missing, small responses
-    block[4] *= 2.0**30  # too large even when complete
-    block[5] *= 2.0**20  # complete: 2 * 5 * 2**21 fits within 2**26.5
+    block[1, 4] = 2.5
+    block[2, 4] = np.inf
+    block[3, 4] = np.nan
+    block[4] *= 2.0**30
+    block[5] *= 2.0**20
     block[6] = block[5]
-    block[6, 0] = np.nan  # the same responses with a gap: 2 * 60 * 2**21 does not
+    block[6, 0] = np.nan
     np.testing.assert_array_equal(
         scorer.eligible(block), [True, False, False, True, False, True, False]
     )
@@ -639,7 +633,6 @@ def test_exact_scorer_rejects_extended_precision_beyond_float64() -> None:
 
 
 def test_long_scales_with_missing_responses_use_the_rounded_scorer() -> None:
-    # Gaps allow any half size from 1 to 20, whose common multiple is too large.
     scorer = _exact_scorer([40, 40])
     assert scorer is not None
     block = _survey(3, (8, 80), 1, 5, 0.0)[4:]
@@ -648,13 +641,12 @@ def test_long_scales_with_missing_responses_use_the_rounded_scorer() -> None:
 
 
 def test_exact_scorer_is_skipped_when_no_respondent_could_qualify() -> None:
-    assert _exact_scorer([5, 1]) is None  # one scale has halves
-    assert _exact_scorer([2 * 7919, 2 * 7907]) is None  # lcm(7919, 7907) is too large
+    assert _exact_scorer([5, 1]) is None
+    assert _exact_scorer([2 * 7919, 2 * 7907]) is None
     assert _exact_scorer([2 * 709, 2 * 709]) is not None
 
 
 def test_empty_or_zero_long_scales_stay_unavailable() -> None:
-    # Gaps would need lcm(1..709), beyond float range; no row reaches either scorer.
     zeros = np.zeros((3, 2 * 1418))
     zeros[0, 0] = np.nan
     for data in (zeros, np.full((3, 2 * 1418), np.nan)):
@@ -667,9 +659,9 @@ def test_scores_depend_only_on_each_respondents_own_responses() -> None:
     data[10:14] = np.nan_to_num(data[10:14], nan=3.0)
     expected = individual_reliability(data, n_splits=30, random_seed=6, factors=[8, 8, 8])
     changed = data.copy()
-    changed[10, 3] = 2.5  # fractional: this row takes the rounded scorer
-    changed[11, 0] = np.nan  # a first gap in an otherwise complete matrix block
-    changed[12, :8] *= 2.0**40  # too large for exact moments
+    changed[10, 3] = 2.5
+    changed[11, 0] = np.nan
+    changed[12, :8] *= 2.0**40
     changed[13, 5] = np.inf
     rescored = individual_reliability(changed, n_splits=30, random_seed=6, factors=[8, 8, 8])
     others = np.ones(len(data), dtype=bool)
@@ -678,8 +670,6 @@ def test_scores_depend_only_on_each_respondents_own_responses() -> None:
 
 
 def test_exact_scorer_correlates_exact_half_means_far_from_zero() -> None:
-    # Half sizes 3, 5, and 6 give fractional half means near 400,000, which double
-    # precision rounds coarsely relative to their spread across scales.
     rng = np.random.default_rng(41)
     factors = [6, 10, 12]
     data = 400_000 + rng.integers(0, 4, size=(30, sum(factors))).astype(float)
@@ -693,8 +683,8 @@ def test_exact_scorer_correlates_exact_half_means_far_from_zero() -> None:
 
 def test_exact_scores_do_not_depend_on_row_batches() -> None:
     data = _survey(21, (300, 24), 1, 5, 0.05)
-    data[100:150] = np.nan_to_num(data[100:150], nan=3.0)  # a complete batch
-    data[200:260] = np.nan  # an empty batch
+    data[100:150] = np.nan_to_num(data[100:150], nan=3.0)
+    data[200:260] = np.nan
     expected = individual_reliability(data, n_splits=30, random_seed=4, factors=[8, 8, 8])
     with (
         patch("ier.reliability._ROW_BATCH_ELEMENTS", 997),
