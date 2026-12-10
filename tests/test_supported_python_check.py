@@ -9,6 +9,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 from scripts.check_supported_python import main, validate_supported_python
 
 _ALIGNED_PYPROJECT = textwrap.dedent(
@@ -145,8 +147,13 @@ class TestSupportedPythonCheck(unittest.TestCase):
 
     def test_repository_pins_are_aligned(self) -> None:
         root = Path(__file__).resolve().parents[1]
-        versions = validate_supported_python(
-            root / "pyproject.toml",
-            root / ".github" / "workflows" / "ci.yml",
-        )
+        pyproject = root / "pyproject.toml"
+        workflow = root / ".github" / "workflows" / "ci.yml"
+        if not pyproject.is_file() or not workflow.is_file():
+            pytest.skip(
+                "repository pin check needs a full checkout with "
+                "pyproject.toml and .github/workflows/ci.yml "
+                "(source distributions omit .github/)"
+            )
+        versions = validate_supported_python(pyproject, workflow)
         self.assertEqual(versions, ["3.11", "3.12", "3.13", "3.14"])
