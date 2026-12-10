@@ -10,7 +10,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
 from scripts.check_supported_python import main, validate_supported_python
 
 _ALIGNED_PYPROJECT = textwrap.dedent(
