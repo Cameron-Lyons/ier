@@ -8,6 +8,7 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from scripts.check_precommit_ruff import main, validate_precommit_ruff
 
 _LOCKED_CONFIG = """\
@@ -95,4 +96,9 @@ class TestPrecommitRuffCheck(unittest.TestCase):
 
     def test_repository_precommit_config_passes(self) -> None:
         repository = Path(__file__).resolve().parents[1] / ".pre-commit-config.yaml"
+        if not repository.is_file():
+            pytest.skip(
+                "repository pre-commit check needs a full checkout with "
+                ".pre-commit-config.yaml (source distributions omit it)"
+            )
         validate_precommit_ruff(repository)
