@@ -27,7 +27,12 @@ class TestCheckScript(unittest.TestCase):
             scripts = root / "scripts"
             scripts.mkdir()
             source = Path(__file__).resolve().parents[1] / "scripts"
-            for name in ("check.sh", "check_lock_version.py", "check_version.py"):
+            for name in (
+                "check.sh",
+                "check_lock_version.py",
+                "check_version.py",
+                "check_precommit_ruff.py",
+            ):
                 shutil.copyfile(source / name, scripts / name)
             (root / "pyproject.toml").write_text(
                 '[project]\nname = "example"\nversion = "1.2.3"\n', encoding="utf-8"
@@ -35,6 +40,16 @@ class TestCheckScript(unittest.TestCase):
             (root / "uv.lock").write_text(
                 'version = 1\n[[package]]\nname = "example"\n'
                 f'version = "{lock_version}"\nsource = {{ editable = "." }}\n',
+                encoding="utf-8",
+            )
+            (root / ".pre-commit-config.yaml").write_text(
+                "repos:\n"
+                "  - repo: local\n"
+                "    hooks:\n"
+                "      - id: ruff\n"
+                "        entry: uv run --locked --group lint ruff check --fix\n"
+                "      - id: ruff-format\n"
+                "        entry: uv run --locked --group lint ruff format\n",
                 encoding="utf-8",
             )
             fake_bin = root / "bin"

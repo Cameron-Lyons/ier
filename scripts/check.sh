@@ -7,6 +7,9 @@ cd "$ROOT"
 echo "==> project/lock version"
 python3 scripts/check_lock_version.py
 
+echo "==> pre-commit Ruff uses locked uv"
+python3 scripts/check_precommit_ruff.py
+
 if command -v uv >/dev/null 2>&1; then
   echo "==> sync locked quality environments"
   uv sync --locked --all-groups
