@@ -80,8 +80,8 @@ required jobs block it; the version comparison retains its explicit skip rule.
   includes ShellCheck and pyflakes, and the reusable lint workflow makes this
   gate apply to pull requests and releases.
 
-Install the hooks with `uvx pre-commit install`. The ty hook uses uv to run
-the locked checker with the project's lint and artifact dependencies.
+Install the hooks with `uvx pre-commit install`. The Ruff and ty hooks use uv to
+run the locked checkers with the project's lint (and, for ty, artifact) dependencies.
 
 Optional benchmarks:
 
