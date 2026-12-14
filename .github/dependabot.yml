@@ -11,7 +11,9 @@ updates:
         patterns:
           - "*"
 
-  - package-ecosystem: "pip"
+  # Use "uv" (not "pip") so Dependabot updates both pyproject.toml and uv.lock.
+  # With "pip", only the manifest changes and CI fails on lockfile drift.
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
