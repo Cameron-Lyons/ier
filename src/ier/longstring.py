@@ -18,36 +18,22 @@ from ier._validation import MatrixLike, validate_boolean, validate_integer, vali
 
 def _run_length_encode(message: str) -> list[tuple[str, int]]:
     """Run-length encode a string into ``(character, count)`` runs."""
-    if not isinstance(message, str):
-        raise TypeError("message must be a string")
-
     return [(char, len(list(group))) for char, group in groupby(message)]
 
 
 def _longstr_message(message: str) -> tuple[str, int] | None:
     """Return ``(character, length)`` for the longest identical run, or None."""
-    if not isinstance(message, str):
-        raise TypeError("message must be a string")
-
     if not message:
         return None
-
-    encoded = _run_length_encode(message)
-    longest_run = max(encoded, key=lambda x: x[1])
-    return longest_run
+    return max(_run_length_encode(message), key=lambda x: x[1])
 
 
 def _avgstr_message(message: str) -> float:
     """Return average length of uninterrupted identical-character runs."""
-    if not isinstance(message, str):
-        raise TypeError("message must be a string")
-
     if not message:
         return 0.0
-
     rle_list = _run_length_encode(message)
-    total_len = sum(count for _, count in rle_list)
-    return total_len / len(rle_list)
+    return sum(count for _, count in rle_list) / len(rle_list)
 
 
 @overload
@@ -114,42 +100,29 @@ def longstring(
         raise ValueError("messages cannot be None")
 
     if isinstance(messages, str):
-        if avg:
-            return _avgstr_message(messages)
-        else:
-            return _longstr_message(messages)
+        return _avgstr_message(messages) if avg else _longstr_message(messages)
 
     if isinstance(messages, list):
         if not messages:
             raise ValueError("messages list cannot be empty")
-
         if not all(isinstance(msg, str) for msg in messages):
             raise TypeError("all elements in messages list must be strings")
-
-        if avg:
-            return [_avgstr_message(msg) for msg in messages]
-        else:
-            return [_longstr_message(msg) for msg in messages]
-
+        messages_list = messages
     elif isinstance(messages, np.ndarray):
         if messages.size == 0:
             raise ValueError("messages array cannot be empty")
         if messages.ndim != 1:
             raise ValueError("messages array must be one-dimensional")
-
-        messages_list: list[str] = []
-        for message in messages.tolist():
-            if not isinstance(message, str):
-                raise TypeError("all elements in messages array must be strings")
-            messages_list.append(message)
-
-        if avg:
-            return [_avgstr_message(msg) for msg in messages_list]
-        else:
-            return [_longstr_message(msg) for msg in messages_list]
-
+        raw_messages = messages.tolist()
+        if not all(isinstance(msg, str) for msg in raw_messages):
+            raise TypeError("all elements in messages array must be strings")
+        messages_list = raw_messages
     else:
         raise TypeError("messages must be a string, list of strings, or numpy array")
+
+    if avg:
+        return [_avgstr_message(msg) for msg in messages_list]
+    return [_longstr_message(msg) for msg in messages_list]
 
 
 def longstring_pattern(

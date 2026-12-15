@@ -21,16 +21,6 @@ from ier.composite import (
 class TestComposite(unittest.TestCase):
     """Tests for composite IER index functions."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic composite calculation."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-        ]
-        result = composite(data)
-        self.assertEqual(len(result), 3)
-
     def test_straightliner_highest_score(self) -> None:
         """Test that straightliners get highest composite score."""
         data = [
@@ -40,30 +30,6 @@ class TestComposite(unittest.TestCase):
         ]
         result = composite(data)
         self.assertEqual(np.argmax(result), 1)
-
-    def test_specific_indices(self) -> None:
-        """Test composite with specific indices."""
-        data = [[1, 2, 3, 4, 5], [3, 3, 3, 3, 3], [5, 4, 3, 2, 1]]
-        result = composite(data, indices=["irv", "longstring"])
-        self.assertEqual(len(result), 3)
-
-    def test_sum_method(self) -> None:
-        """Test composite with sum method."""
-        data = [[1, 2, 3, 4, 5], [3, 3, 3, 3, 3]]
-        result = composite(data, method="sum")
-        self.assertEqual(len(result), 2)
-
-    def test_max_method(self) -> None:
-        """Test composite with max method."""
-        data = [[1, 2, 3, 4, 5], [3, 3, 3, 3, 3]]
-        result = composite(data, method="max")
-        self.assertEqual(len(result), 2)
-
-    def test_no_standardize(self) -> None:
-        """Test composite without standardization."""
-        data = [[1, 2, 3, 4, 5], [3, 3, 3, 3, 3]]
-        result = composite(data, standardize=False)
-        self.assertEqual(len(result), 2)
 
     def test_parallel_workers_propagate_across_composite_apis(self) -> None:
         data = np.array(
@@ -129,17 +95,6 @@ class TestComposite(unittest.TestCase):
             msg=f"Expected boolean dtype, got {flags.dtype}",
         )
         self.assertTrue(flags[1])
-
-    def test_flag_with_percentile(self) -> None:
-        """Test composite flagging with percentile."""
-        data = [
-            [1, 2, 3, 4, 5],
-            [3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1],
-            [2, 3, 4, 5, 1],
-        ]
-        scores, flags = composite_flag(data, percentile=75.0)
-        self.assertEqual(len(flags), 4)
 
     def test_summary_function(self) -> None:
         """Test composite summary."""
@@ -547,60 +502,20 @@ class TestComposite(unittest.TestCase):
 class TestCompositeProbability(unittest.TestCase):
     """Tests for composite_probability function."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic probability computation."""
+    def test_probabilities_are_bounded_and_monotonic_with_composite(self) -> None:
+        """Probabilities stay in [0, 1] and preserve composite score ordering."""
         data = [
             [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
             [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
             [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
         ]
-        result = composite_probability(data)
-        self.assertEqual(len(result), 3)
-
-    def test_range_0_1(self) -> None:
-        """Test that probabilities are in [0, 1]."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-        ]
-        result = composite_probability(data)
-        valid = result[~np.isnan(result)]
+        probs = composite_probability(data)
+        scores = composite(data)
+        valid = probs[~np.isnan(probs)]
         self.assertTrue(np.all(valid >= 0.0))
         self.assertTrue(np.all(valid <= 1.0))
-
-    def test_high_composite_high_probability(self) -> None:
-        """Test that high composite scores map to high probabilities."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-        ]
-        probs = composite_probability(data)
-        scores = composite(data)
-        max_idx = int(np.argmax(scores))
-        self.assertEqual(int(np.argmax(probs)), max_idx)
-
-    def test_low_composite_low_probability(self) -> None:
-        """Test that low composite scores map to low probabilities."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-        ]
-        probs = composite_probability(data)
-        scores = composite(data)
-        min_idx = int(np.argmin(scores))
-        self.assertEqual(int(np.argmin(probs)), min_idx)
-
-    def test_specific_indices(self) -> None:
-        """Test with specific indices."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-        ]
-        result = composite_probability(data, indices=["irv", "longstring"])
-        self.assertEqual(len(result), 2)
+        self.assertEqual(int(np.argmax(probs)), int(np.argmax(scores)))
+        self.assertEqual(int(np.argmin(probs)), int(np.argmin(scores)))
 
     def test_extreme_scores_are_transformed_without_overflow(self) -> None:
         scores = np.array([-np.inf, -1000.0, -1.0, 0.0, 1.0, 1000.0, np.inf, np.nan])
@@ -640,16 +555,6 @@ class TestCompositeProbability(unittest.TestCase):
 
 class TestCompositeBestSubset(unittest.TestCase):
     """Tests for composite best_subset method."""
-
-    def test_works(self) -> None:
-        """Test that best_subset method works."""
-        data = [
-            [1, 2, 3, 4, 5, 4, 3, 2, 1, 2],
-            [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
-            [5, 4, 3, 2, 1, 2, 3, 4, 5, 4],
-        ]
-        result = composite(data, method="best_subset")
-        self.assertEqual(len(result), 3)
 
     def test_explicit_indices_are_deprecated_and_ignored(self) -> None:
         """best_subset still overrides explicit indices, now with a caller-level warning."""

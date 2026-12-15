@@ -23,7 +23,7 @@ from ier._registry import (
     validate_index_errors,
     validate_index_names,
 )
-from ier._validation import validate_score_array, validate_score_vectors
+from ier._validation import validate_boolean, validate_score_array, validate_score_vectors
 from ier.screen import _reduce_screen_results
 from ier.tables import _respondent_id_values
 from ier.types import (
@@ -157,16 +157,6 @@ def _validate_archive_strings(values: Sequence[str], *, name: str) -> None:
         raise ValueError(f"{name} cannot end with a NUL character")
 
 
-def _validate_respondent_id_values(respondent_ids: Sequence[str], n_respondents: int) -> list[str]:
-    """Validate aligned, unique, nonblank respondent identifiers before encoding."""
-    values = _respondent_id_values(respondent_ids, n_respondents, prefix="archive ")
-    if not all(map(str.strip, values)):
-        raise ValueError("archive respondent IDs must be nonblank")
-    if len(values) != len(set(values)):
-        raise ValueError("archive respondent IDs must be unique")
-    return values
-
-
 def _validate_archived_respondent_ids(values: list[str], n_respondents: int) -> list[str]:
     """Validate the alignment, blank, and duplicate rules for decoded identifiers."""
     if len(values) != n_respondents:
@@ -184,7 +174,10 @@ def _respondent_ids_member(
     """Validate optional identifiers and return their archive member, if any."""
     if respondent_ids is None:
         return {}
-    values = _validate_respondent_id_values(respondent_ids, n_respondents)
+    values = _validate_archived_respondent_ids(
+        _respondent_id_values(respondent_ids, n_respondents, prefix="archive "),
+        n_respondents,
+    )
     return {"respondent_ids": np.asarray(values, dtype=np.str_)}
 
 
@@ -271,8 +264,7 @@ def _write_npz_atomically(
     compression_level: int | None = None,
 ) -> None:
     """Atomically stream one typed, pickle-free NPZ archive into place."""
-    if not isinstance(compressed, bool):
-        raise ValueError("compressed must be a boolean")
+    compressed = validate_boolean(compressed, name="compressed")
     level = _resolve_compression_level(compression_level, compressed=compressed)
     if any(value.dtype.hasobject for value in payload.values()):
         raise ValueError("NPZ archive cannot contain object arrays")

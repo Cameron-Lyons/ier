@@ -9,7 +9,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from ier._flagging import INDEX_FLAG_DIRECTIONS
-from ier._validation import validate_integer
+from ier._validation import validate_boolean, validate_integer
 from ier.acquiescence import acquiescence
 from ier.autocorrelation import autocorrelation
 from ier.evenodd import evenodd
@@ -741,8 +741,7 @@ def score_registered_indices(
     reverse-scored, made once per scale; every other index reads ``x``. A failed
     recoding is a failure of each keyed index only.
     """
-    if not isinstance(strict, bool):
-        raise ValueError("strict must be a boolean")
+    strict = validate_boolean(strict, name="strict")
     if not validated:
         workers = validate_worker_count(workers)
         validate_index_names(indices)

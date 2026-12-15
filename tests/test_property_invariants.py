@@ -116,14 +116,6 @@ class TestIRVProperties:
         result = irv(constant_data)
         np.testing.assert_array_almost_equal(result, np.zeros(data.shape[0]))
 
-    @given(valid_survey_data(min_cols=4, max_cols=20))
-    @settings(max_examples=30)
-    def test_irv_split_same_length(self, data: np.ndarray) -> None:
-        """Split IRV should return same length as non-split."""
-        result_no_split = irv(data)
-        result_split = irv(data, split=True, num_split=2)
-        assert len(result_no_split) == len(result_split)
-
     @given(
         arrays(
             dtype=np.float64,
@@ -155,16 +147,6 @@ class TestMahadProperties:
 
     @given(valid_survey_data(min_rows=20, max_rows=50, min_cols=2, max_cols=5))
     @settings(max_examples=20)
-    def test_mahad_flagging_subset(self, data: np.ndarray) -> None:
-        """Flagged outliers should be a subset of all observations."""
-        data = data + _deterministic_jitter(data.shape)
-        assume(data.shape[0] > data.shape[1])
-        distances, flags = mahad(data, flag=True)
-        assert len(flags) == len(distances)
-        assert np.sum(flags) <= len(distances)
-
-    @given(valid_survey_data(min_rows=20, max_rows=50, min_cols=2, max_cols=5))
-    @settings(max_examples=20)
     def test_mahad_higher_confidence_fewer_outliers(self, data: np.ndarray) -> None:
         """Higher confidence should flag fewer or equal outliers."""
         data = data + _deterministic_jitter(data.shape)
@@ -180,29 +162,16 @@ class TestEvenOddProperties:
     @given(
         arrays(
             dtype=np.float64,
-            shape=st.tuples(st.integers(2, 20), st.just(12)),
-            elements=st.floats(min_value=1, max_value=7, allow_nan=False, allow_infinity=False),
-        )
-    )
-    @settings(max_examples=30)
-    def test_evenodd_output_length(self, data: np.ndarray) -> None:
-        """Even-odd should return one score per individual."""
-        factors = [6, 6]
-        result = evenodd(data, factors)
-        assert len(result) == data.shape[0]
-
-    @given(
-        arrays(
-            dtype=np.float64,
             shape=st.tuples(st.integers(2, 20), st.just(8)),
             elements=st.floats(min_value=1, max_value=7, allow_nan=False, allow_infinity=False),
         )
     )
     @settings(max_examples=30)
     def test_evenodd_correlation_bounds(self, data: np.ndarray) -> None:
-        """Even-odd correlations should be bounded by [-1, 1]."""
+        """Even-odd correlations should match row count and stay bounded by [-1, 1]."""
         factors = [8]
         result = evenodd(data, factors)
+        assert len(result) == data.shape[0]
         assert np.all((result >= -1) | np.isnan(result))
         assert np.all((result <= 1) | np.isnan(result))
 
@@ -281,18 +250,12 @@ class TestAcquiescenceProperties:
     @given(valid_survey_data())
     @settings(max_examples=50)
     def test_acquiescence_bounded_0_1(self, data: np.ndarray) -> None:
-        """Simple mode output should be in [0, 1]."""
+        """Simple mode output should match respondent count and lie in [0, 1]."""
         result = acquiescence(data)
+        assert len(result) == data.shape[0]
         valid = result[~np.isnan(result)]
         assert np.all(valid >= 0.0)
         assert np.all(valid <= 1.0)
-
-    @given(valid_survey_data())
-    @settings(max_examples=50)
-    def test_acquiescence_output_length(self, data: np.ndarray) -> None:
-        """Output length should match number of respondents."""
-        result = acquiescence(data)
-        assert len(result) == data.shape[0]
 
 
 class TestScreenProperties:

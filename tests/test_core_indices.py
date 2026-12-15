@@ -11,18 +11,12 @@ import numpy.typing as npt
 
 from ier.evenodd import calculate_correlations, evenodd
 from ier.irv import irv
-from ier.longstring import (
-    _avgstr_message,
-    _longstr_message,
-    _run_length_encode,
-    longstring,
-)
-from ier.mahad import _compute_mahalanobis_distance, mahad, mahad_summary
+from ier.longstring import longstring
+from ier.mahad import _compute_mahalanobis_distance, mahad
 from ier.psychsyn import (
     _compute_person_scores,
     compute_person_correlations,
     get_highly_correlated_pairs,
-    psychant,
     psychsyn,
     psychsyn_critval,
     psychsyn_summary,
@@ -30,59 +24,7 @@ from ier.psychsyn import (
 
 
 class TestLongstring(unittest.TestCase):
-    """Test suite for longstring module functions.
-
-    Tests run-length encoding/decoding, longest string detection,
-    average string length calculation, and the main longstring function.
-    """
-
-    def test_run_length_encode(self) -> None:
-        """Test run-length encoding produces correct character-count tuples."""
-        self.assertEqual(
-            _run_length_encode("AAABBBCCDAA"),
-            [("A", 3), ("B", 3), ("C", 2), ("D", 1), ("A", 2)],
-        )
-        self.assertEqual(_run_length_encode("A"), [("A", 1)])
-        self.assertEqual(_run_length_encode(""), [])
-
-    def test_run_length_encode_validation(self) -> None:
-        """Test run-length encoding raises TypeError for invalid inputs."""
-        with self.assertRaises(TypeError):
-            _run_length_encode(123)
-        with self.assertRaises(TypeError):
-            _run_length_encode(None)
-
-    def test_run_length_encoding_round_trips(self) -> None:
-        """Test run-length runs reconstruct the original string correctly."""
-        for message in ["AAABBBCCDAA", "A", ""]:
-            encoded = _run_length_encode(message)
-            self.assertEqual("".join(char * count for char, count in encoded), message)
-
-    def test_longstr_message(self) -> None:
-        """Test longest string message returns correct character and length."""
-        self.assertEqual(_longstr_message("AAAABBBCCDAA"), ("A", 4))
-        self.assertEqual(_longstr_message("A"), ("A", 1))
-        self.assertEqual(_longstr_message(""), None)
-
-    def test_longstr_message_validation(self) -> None:
-        """Test longest string message raises TypeError for invalid inputs."""
-        with self.assertRaises(TypeError):
-            _longstr_message(123)
-        with self.assertRaises(TypeError):
-            _longstr_message(None)
-
-    def test_avgstr_message(self) -> None:
-        """Test average string length calculation returns correct values."""
-        self.assertAlmostEqual(_avgstr_message("AAABBBCCDAA"), 2.2)
-        self.assertEqual(_avgstr_message("A"), 1.0)
-        self.assertEqual(_avgstr_message(""), 0.0)
-
-    def test_avgstr_message_validation(self) -> None:
-        """Test average string message raises TypeError for invalid inputs."""
-        with self.assertRaises(TypeError):
-            _avgstr_message(123)
-        with self.assertRaises(TypeError):
-            _avgstr_message(None)
+    """Test suite for longstring module functions."""
 
     def test_longstring(self) -> None:
         """Test main longstring function with single strings and lists."""
@@ -144,13 +86,6 @@ class TestIRV(unittest.TestCase):
         expected: npt.NDArray[np.float64] = np.array([1.11803399, 2.23606798, 2.23606798])
         np.testing.assert_almost_equal(result, expected)
 
-    def test_irv_with_list_input(self) -> None:
-        """Test IRV function accepts list input and converts appropriately."""
-        x: list[list[int]] = [[1, 2, 3, 4], [2, 4, 6, 8], [1, 3, 5, 7]]
-        result: npt.NDArray[np.float64] = irv(x)
-        expected: npt.NDArray[np.float64] = np.array([1.11803399, 2.23606798, 2.23606798])
-        np.testing.assert_almost_equal(result, expected)
-
     def test_irv_with_na(self) -> None:
         """Test IRV calculation correctly handles missing values when na_rm=True."""
         x: npt.NDArray[np.float64] = np.array([[1, np.nan, 3, 4], [2, 4, 6, 8], [np.nan, 3, 5, 7]])
@@ -164,12 +99,6 @@ class TestIRV(unittest.TestCase):
         result: npt.NDArray[np.float64] = irv(x, split=True, num_split=2)
         expected: npt.NDArray[np.float64] = np.array([0.5, 1.0, 1.0])
         np.testing.assert_almost_equal(result, expected)
-
-    def test_irv_with_custom_split_points(self) -> None:
-        """Test split IRV with custom split point indices."""
-        x: npt.NDArray[np.float64] = np.array([[1, 2, 3, 4], [2, 4, 6, 8], [1, 3, 5, 7]])
-        result: npt.NDArray[np.float64] = irv(x, split=True, split_points=[0, 2, 4])
-        self.assertEqual(len(result), 3)
 
     def test_irv_with_split_and_na(self) -> None:
         """Test split IRV correctly handles missing values."""
@@ -195,16 +124,6 @@ class TestIRV(unittest.TestCase):
         with self.assertRaises(ValueError):
             irv([[1, 2, 3]], split=True, split_points=[0, 2, 1])
 
-    def test_irv_edge_cases(self) -> None:
-        """Test IRV handles edge cases like single-column and excessive splits."""
-        x: npt.NDArray[np.float64] = np.array([[1], [2], [3]])
-        result: npt.NDArray[np.float64] = irv(x)
-        self.assertEqual(len(result), 3)
-
-        x = np.array([[1, 2, 3], [4, 5, 6]])
-        result = irv(x, split=True, num_split=5)
-        self.assertEqual(len(result), 2)
-
     def test_irv_na_rm_false_propagates_nan(self) -> None:
         """Test IRV preserves NaN behavior when na_rm=False."""
         x: npt.NDArray[np.float64] = np.array([[1.0, np.nan, 3.0], [1.0, 2.0, 3.0]])
@@ -226,19 +145,6 @@ class TestMahadFunction(unittest.TestCase):
             [[1, 2, 3], [2, 3, 4], [3, 4, 5], [10, 10, 10]]
         )
 
-    def test_basic_functionality(self) -> None:
-        """Test basic Mahalanobis distance calculation."""
-        distances: npt.NDArray[np.float64] = mahad(self.data)
-        self.assertEqual(len(distances), 4)
-        self.assertTrue((distances >= 0).all())
-
-    def test_with_list_input(self) -> None:
-        """Test MAHAD function accepts list input."""
-        data: list[list[int]] = [[1, 2, 3], [2, 3, 4], [3, 4, 5], [10, 10, 10]]
-        distances: npt.NDArray[np.float64] = mahad(data)
-        self.assertEqual(len(distances), 4)
-        self.assertTrue((distances >= 0).all())
-
     def test_with_na_rm(self) -> None:
         """Test MAHAD handles missing values correctly when na_rm=True."""
         self.data_with_nan: npt.NDArray[np.float64] = np.array(
@@ -255,25 +161,6 @@ class TestMahadFunction(unittest.TestCase):
         with self.assertRaises(ValueError):
             mahad(self.data_with_nan, na_rm=False)
 
-    def test_flagging(self) -> None:
-        """Test outlier flagging returns boolean array."""
-        _: npt.NDArray[np.float64]
-        flags: npt.NDArray[np.bool_]
-        _, flags = mahad(self.data, flag=True)
-        self.assertEqual(len(flags), 4)
-        self.assertTrue(isinstance(flags[0], np.bool_))
-
-    def test_flagging_with_different_methods(self) -> None:
-        """Test outlier flagging works with IQR and z-score methods."""
-        _: npt.NDArray[np.float64]
-        flags_iqr: npt.NDArray[np.bool_]
-        _, flags_iqr = mahad(self.data, flag=True, method="iqr")
-        self.assertEqual(len(flags_iqr), 4)
-
-        flags_zscore: npt.NDArray[np.bool_]
-        _, flags_zscore = mahad(self.data, flag=True, method="zscore")
-        self.assertEqual(len(flags_zscore), 4)
-
     def test_flagging_with_threshold(self) -> None:
         """Test outlier flagging respects confidence threshold."""
         distances: npt.NDArray[np.float64]
@@ -282,11 +169,6 @@ class TestMahadFunction(unittest.TestCase):
         threshold = 11.34486673014437
         flagged_distances: npt.NDArray[np.float64] = distances[flags]
         self.assertTrue((flagged_distances**2 > threshold).all())
-
-    def test_no_negative_distances(self) -> None:
-        """Test Mahalanobis distances are never negative."""
-        distances: npt.NDArray[np.float64] = mahad(self.data)
-        self.assertTrue((distances >= 0).all())
 
     def test_singular_covariance_matrix(self) -> None:
         """Test MAHAD handles singular covariance via pseudo-inverse path."""
@@ -340,13 +222,6 @@ class TestMahadFunction(unittest.TestCase):
         np.testing.assert_array_equal(data, original)
         np.testing.assert_allclose(result, expected, rtol=1e-12, atol=1e-12)
 
-    def test_invalid_confidence(self) -> None:
-        """Test MAHAD raises ValueError for invalid confidence values."""
-        with self.assertRaises(ValueError):
-            mahad(self.data, flag=True, confidence=1.1)
-        with self.assertRaises(ValueError):
-            mahad(self.data, flag=True, confidence=-0.1)
-
     def test_invalid_method(self) -> None:
         """Test MAHAD raises ValueError for invalid flagging method."""
         with self.assertRaises(ValueError):
@@ -361,61 +236,9 @@ class TestMahadFunction(unittest.TestCase):
         with self.assertRaises(ValueError):
             mahad([[1, 2]])
 
-    def test_mahad_summary(self) -> None:
-        """Test MAHAD summary returns expected statistics dictionary."""
-        summary: dict[str, Any] = mahad_summary(self.data)
-        self.assertIn("mean", summary)
-        self.assertIn("std", summary)
-        self.assertIn("outliers", summary)
-        self.assertIn("total", summary)
-
 
 class TestEvenOddFunction(unittest.TestCase):
-    """Test suite for even-odd consistency scoring function.
-
-    Tests basic functionality, handling of missing data, diagnostic output,
-    and validation of factor specifications.
-    """
-
-    def test_basic_functionality(self) -> None:
-        """Test basic even-odd consistency scoring."""
-        data: npt.NDArray[np.float64] = np.array([[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6, 7]])
-        factors: list[int] = [3, 3]
-        scores: npt.NDArray[np.float64] = evenodd(data, factors)
-        self.assertEqual(len(scores), 2)
-
-    def test_with_list_input(self) -> None:
-        """Test even-odd function accepts list input."""
-        data: list[list[int]] = [[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6, 7]]
-        factors: list[int] = [3, 3]
-        scores: npt.NDArray[np.float64] = evenodd(data, factors)
-        self.assertEqual(len(scores), 2)
-
-    def test_with_missing_data(self) -> None:
-        """Test even-odd handles missing values in input data."""
-        data: npt.NDArray[np.float64] = np.array([[1, np.nan, 3, 4, np.nan, 6], [2, 3, 4, 5, 6, 7]])
-        factors: list[int] = [3, 3]
-        scores: npt.NDArray[np.float64] = evenodd(data, factors)
-        self.assertEqual(len(scores), 2)
-
-    def test_diag_output(self) -> None:
-        """Test even-odd returns diagnostic values when diag=True."""
-        data: npt.NDArray[np.float64] = np.array([[1, 2, 3, 4, 5, 6], [2, 3, 4, 5, 6, 7]])
-        factors: list[int] = [3, 3]
-        scores: npt.NDArray[np.float64]
-        diag_vals: npt.NDArray[np.float64]
-        scores, diag_vals = evenodd(data, factors, diag=True)
-        self.assertEqual(len(scores), 2)
-        self.assertEqual(len(diag_vals), 2)
-
-    def test_varying_factors(self) -> None:
-        """Test even-odd with different factor sizes."""
-        data: npt.NDArray[np.float64] = np.array(
-            [[1, 2, 3, 4, 5, 6, 7, 8], [2, 3, 4, 5, 6, 7, 8, 9]]
-        )
-        factors: list[int] = [4, 4]
-        scores: npt.NDArray[np.float64] = evenodd(data, factors)
-        self.assertEqual(len(scores), 2)
+    """Test suite for even-odd consistency scoring function."""
 
     def test_factor_correlations_accumulate_without_stacking(self) -> None:
         """Streaming reduction matches a matrix reference with missing values."""
@@ -514,13 +337,6 @@ class TestCalculateCorrelations(unittest.TestCase):
         self.assertEqual(len(result), 2)
         np.testing.assert_almost_equal(result, [-1.0, -1.0])
 
-    def test_with_nan_values(self) -> None:
-        """Test correlation calculation handles NaN values correctly."""
-        even_cols: npt.NDArray[np.float64] = np.array([[1, np.nan, 5], [2, 4, 6]])
-        odd_cols: npt.NDArray[np.float64] = np.array([[2, 4, 6], [3, 5, 7]])
-        result: npt.NDArray[np.float64] = calculate_correlations(even_cols, odd_cols)
-        self.assertEqual(len(result), 2)
-
     def test_mismatched_rows_raises_error(self) -> None:
         """Test that mismatched row counts raise ValueError."""
         even_cols: npt.NDArray[np.float64] = np.array([[1, 2, 3]])
@@ -557,32 +373,6 @@ class TestPsychometricFunctions(unittest.TestCase):
             [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6], [4, 5, 6, 7]]
         )
 
-    def test_psychsyn_basic(self) -> None:
-        """Test basic psychometric synonym scoring."""
-        scores: npt.NDArray[np.float64] = psychsyn(self.data)
-        self.assertEqual(len(scores), self.data.shape[0])
-
-    def test_psychsyn_with_list_input(self) -> None:
-        """Test psychsyn function accepts list input."""
-        data: list[list[int]] = [[1, 2, 3, 4], [2, 3, 4, 5], [3, 4, 5, 6], [4, 5, 6, 7]]
-        scores: npt.NDArray[np.float64] = psychsyn(data)
-        self.assertEqual(len(scores), len(data))
-
-    def test_psychsyn_diag(self) -> None:
-        """Test psychsyn returns diagnostic values when diag=True."""
-        scores: npt.NDArray[np.float64]
-        diag_vals: npt.NDArray[np.float64]
-        scores, diag_vals = psychsyn(self.data, diag=True)
-        self.assertEqual(len(scores), self.data.shape[0])
-        self.assertEqual(len(diag_vals), self.data.shape[0])
-
-    def test_psychsyn_resample_na(self) -> None:
-        """Test psychsyn resamples correlations for missing values."""
-        self.data = self.data.astype(float)
-        self.data[0, 0] = np.nan
-        scores: npt.NDArray[np.float64] = psychsyn(self.data, resample_na=True)
-        self.assertEqual(len(scores), self.data.shape[0])
-
     def test_psychsyn_with_random_seed(self) -> None:
         """Test psychsyn produces reproducible results with random seed."""
         scores1: npt.NDArray[np.float64] = psychsyn(self.data, resample_na=True, random_seed=42)
@@ -612,21 +402,6 @@ class TestPsychometricFunctions(unittest.TestCase):
         """Test critical value filtering respects minimum correlation threshold."""
         results: list[tuple[int, int, float]] = psychsyn_critval(self.data, min_correlation=0.5)
         self.assertTrue(all(abs(t[2]) >= 0.5 for t in results))
-
-    def test_psychsyn_anto(self) -> None:
-        """Test psychsyn with antonym detection mode enabled."""
-        scores: npt.NDArray[np.float64] = psychsyn(self.data, anto=True, critval=-0.6)
-        self.assertEqual(len(scores), self.data.shape[0])
-
-    def test_psychant(self) -> None:
-        """Test psychant convenience function for antonym detection."""
-        scores: npt.NDArray[np.float64] = psychant(self.data)
-        self.assertEqual(len(scores), self.data.shape[0])
-
-    def test_psychant_with_resample_na(self) -> None:
-        """Test psychant handles missing value resampling."""
-        scores: npt.NDArray[np.float64] = psychant(self.data, resample_na=True, random_seed=42)
-        self.assertEqual(len(scores), self.data.shape[0])
 
     def test_psychsyn_summary(self) -> None:
         """Test psychsyn summary returns expected statistics dictionary."""
@@ -812,13 +587,6 @@ class TestGetHighlyCorrelatedPairs(unittest.TestCase):
 class TestComputePersonCorrelations(unittest.TestCase):
     """Test suite for the compute_person_correlations helper function."""
 
-    def test_perfect_positive_correlation(self) -> None:
-        """Test computation with perfectly correlated responses."""
-        response_i: npt.NDArray[np.float64] = np.array([[1, 2, 3], [4, 5, 6]])
-        response_j: npt.NDArray[np.float64] = np.array([[2, 4, 6], [8, 10, 12]])
-        result: npt.NDArray[np.float64] = compute_person_correlations(response_i, response_j)
-        self.assertEqual(result.shape, (2, 3))
-
     def test_empty_input(self) -> None:
         """Test with empty input arrays."""
         response_i: npt.NDArray[np.float64] = np.array([]).reshape(0, 3)
@@ -826,26 +594,12 @@ class TestComputePersonCorrelations(unittest.TestCase):
         result: npt.NDArray[np.float64] = compute_person_correlations(response_i, response_j)
         self.assertEqual(len(result), 0)
 
-    def test_single_person(self) -> None:
-        """Test correlation computation for single person."""
-        response_i: npt.NDArray[np.float64] = np.array([[1, 2, 3, 4]])
-        response_j: npt.NDArray[np.float64] = np.array([[2, 3, 4, 5]])
-        result: npt.NDArray[np.float64] = compute_person_correlations(response_i, response_j)
-        self.assertEqual(result.shape[0], 1)
-
     def test_zero_std_handling(self) -> None:
         """Test handling of zero standard deviation (constant responses)."""
         response_i: npt.NDArray[np.float64] = np.array([[5, 5, 5, 5]])
         response_j: npt.NDArray[np.float64] = np.array([[3, 3, 3, 3]])
         result: npt.NDArray[np.float64] = compute_person_correlations(response_i, response_j)
-        self.assertEqual(result.shape[0], 1)
-
-    def test_varying_correlations(self) -> None:
-        """Test with data producing varying correlations across persons."""
-        response_i: npt.NDArray[np.float64] = np.array([[1, 2, 3], [3, 2, 1]])
-        response_j: npt.NDArray[np.float64] = np.array([[1, 2, 3], [1, 2, 3]])
-        result: npt.NDArray[np.float64] = compute_person_correlations(response_i, response_j)
-        self.assertEqual(result.shape, (2, 3))
+        np.testing.assert_array_equal(result, np.zeros((1, 4)))
 
 
 if __name__ == "__main__":

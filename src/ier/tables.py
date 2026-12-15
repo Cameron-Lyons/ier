@@ -27,11 +27,6 @@ _UNORDERED_ID_CONTAINERS: tuple[tuple[type, str], ...] = (
 )
 
 
-def _validate_flag(value: bool, name: str) -> bool:
-    """Return a validated Boolean column-selection control."""
-    return validate_boolean(value, name=name)
-
-
 def _respondent_id_values(
     respondent_ids: Sequence[str], n_respondents: int, *, prefix: str = ""
 ) -> list[str]:
@@ -69,11 +64,6 @@ def _respondent_id_values(
     return values
 
 
-def _respondent_column(respondent_ids: Sequence[str], n_respondents: int) -> np.ndarray:
-    """Validate aligned string identifiers and return them as a NumPy string column."""
-    return np.asarray(_respondent_id_values(respondent_ids, n_respondents), dtype=np.str_)
-
-
 def _aligned_table(
     columns: Mapping[str, object],
     n_respondents: int,
@@ -82,7 +72,9 @@ def _aligned_table(
     """Collect respondent-aligned columns by reference after checking their lengths."""
     table: dict[str, np.ndarray] = {}
     if respondent_ids is not None:
-        table["respondent"] = _respondent_column(respondent_ids, n_respondents)
+        table["respondent"] = np.asarray(
+            _respondent_id_values(respondent_ids, n_respondents), dtype=np.str_
+        )
     for name, values in columns.items():
         column = np.asarray(values)
         if column.shape != (n_respondents,):
@@ -143,8 +135,8 @@ def screen_table(
         >>> table["irv_score"] is scores["irv"]
         True
     """
-    include_scores = _validate_flag(include_scores, "include_scores")
-    include_flags = _validate_flag(include_flags, "include_flags")
+    include_scores = validate_boolean(include_scores, name="include_scores")
+    include_flags = validate_boolean(include_flags, name="include_flags")
     columns: dict[str, object] = {
         "flag_count": screen_result["flag_counts"],
         "valid_index_count": screen_result["valid_index_counts"],
@@ -202,7 +194,7 @@ def composite_table(
         >>> table["valid_index_count"].tolist()
         [2, 2, 2]
     """
-    include_components = _validate_flag(include_components, "include_components")
+    include_components = validate_boolean(include_components, name="include_components")
     columns: dict[str, object] = {
         "composite_score": summary["composite"],
         "valid_index_count": summary["valid_index_counts"],

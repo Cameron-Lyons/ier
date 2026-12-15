@@ -14,7 +14,7 @@ from numpy.typing import ArrayLike
 from ier._flagging import validate_threshold
 from ier._optional_imports import require_matplotlib_pyplot
 from ier._registry import INDEX_REGISTRY
-from ier._validation import validate_score_array
+from ier._validation import validate_boolean, validate_score_array
 from ier.tables import index_agreement
 from ier.types import AgreementKind, ScreenResult
 
@@ -91,8 +91,7 @@ def plot_distributions(
         >>> titles
         ['irv (flagged: 2)', 'longstring (flagged: 2)']
     """
-    if not isinstance(show_thresholds, bool):
-        raise ValueError("show_thresholds must be a boolean")
+    show_thresholds = validate_boolean(show_thresholds, name="show_thresholds")
     plt = require_matplotlib_pyplot()
 
     scores = screen_result["scores"]
@@ -500,8 +499,7 @@ def plot_index_agreement(
         >>> cells
         ['1.00', '0.33', '0.33', '1.00']
     """
-    if not isinstance(annotate, bool):
-        raise ValueError("annotate must be a boolean")
+    annotate = validate_boolean(annotate, name="annotate")
     names, matrix = index_agreement(screen_result, kind)
     plt = require_matplotlib_pyplot()
 
