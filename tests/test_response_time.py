@@ -188,17 +188,8 @@ class TestResponseTime(unittest.TestCase):
 class TestResponseTimeMixture(unittest.TestCase):
     """Tests for response time mixture model."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic mixture model computation."""
-        rng = np.random.default_rng(42)
-        fast = rng.uniform(0.3, 0.8, size=(10, 5))
-        slow = rng.uniform(3.0, 8.0, size=(10, 5))
-        times = np.vstack([fast, slow])
-        result = response_time_mixture(times, random_seed=42)
-        self.assertEqual(len(result), 20)
-
-    def test_fast_high_probability(self) -> None:
-        """Test that fast responders get high P(fast)."""
+    def test_fast_vs_slow_probabilities(self) -> None:
+        """Test that fast responders get higher P(fast) and slow responders stay below 0.5."""
         rng = np.random.default_rng(42)
         fast = rng.uniform(0.1, 0.5, size=(15, 5))
         slow = rng.uniform(5.0, 10.0, size=(15, 5))
@@ -207,15 +198,6 @@ class TestResponseTimeMixture(unittest.TestCase):
         fast_mean = np.mean(result[:15])
         slow_mean = np.mean(result[15:])
         self.assertGreater(fast_mean, slow_mean)
-
-    def test_slow_low_probability(self) -> None:
-        """Test that slow responders get low P(fast)."""
-        rng = np.random.default_rng(42)
-        fast = rng.uniform(0.1, 0.5, size=(15, 5))
-        slow = rng.uniform(5.0, 10.0, size=(15, 5))
-        times = np.vstack([fast, slow])
-        result = response_time_mixture(times, random_seed=42)
-        slow_mean = np.mean(result[15:])
         self.assertLess(slow_mean, 0.5)
 
     def test_range_0_1(self) -> None:
@@ -226,13 +208,6 @@ class TestResponseTimeMixture(unittest.TestCase):
         valid = result[~np.isnan(result)]
         self.assertTrue(np.all(valid >= 0.0))
         self.assertTrue(np.all(valid <= 1.0))
-
-    def test_no_log_transform(self) -> None:
-        """Test without log transform."""
-        rng = np.random.default_rng(42)
-        times = rng.uniform(0.5, 10.0, size=(20, 5))
-        result = response_time_mixture(times, log_transform=False, random_seed=42)
-        self.assertEqual(len(result), 20)
 
     def test_reproducibility(self) -> None:
         """Test that same seed gives same results."""

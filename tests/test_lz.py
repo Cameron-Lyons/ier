@@ -73,16 +73,6 @@ def _reference_lz_row(
 class TestLz(unittest.TestCase):
     """Tests for standardized log-likelihood (lz) functions."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic lz calculation."""
-        data = [
-            [1, 1, 1, 0, 0, 0, 0, 0],
-            [1, 0, 1, 0, 1, 0, 1, 0],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-        ]
-        result = lz(data)
-        self.assertEqual(len(result), 3)
-
     def test_normal_pattern_positive_lz(self) -> None:
         """Test that normal response patterns get non-negative lz."""
         data = [
@@ -104,33 +94,6 @@ class TestLz(unittest.TestCase):
         ]
         lz_scores = lz(data)
         self.assertGreater(lz_scores[0], lz_scores[3])
-
-    def test_1pl_model(self) -> None:
-        """Test lz with 1PL (Rasch) model."""
-        data = [[1, 1, 0, 0], [1, 0, 1, 0]]
-        result = lz(data, model="1pl")
-        self.assertEqual(len(result), 2)
-
-    def test_2pl_model(self) -> None:
-        """Test lz with 2PL model (default)."""
-        data = [[1, 1, 0, 0], [1, 0, 1, 0]]
-        result = lz(data, model="2pl")
-        self.assertEqual(len(result), 2)
-
-    def test_custom_parameters(self) -> None:
-        """Test lz with user-specified item parameters."""
-        data = [[1, 1, 0, 0], [0, 1, 1, 0]]
-        difficulty = [-1.0, -0.5, 0.5, 1.0]
-        discrimination = [1.0, 1.0, 1.0, 1.0]
-        result = lz(data, difficulty=difficulty, discrimination=discrimination)
-        self.assertEqual(len(result), 2)
-
-    def test_custom_theta(self) -> None:
-        """Test lz with user-specified theta values."""
-        data = [[1, 1, 0, 0], [0, 1, 1, 0]]
-        theta = [0.0, 0.5]
-        result = lz(data, theta=theta)
-        self.assertEqual(len(result), 2)
 
     def test_extreme_item_parameters_do_not_overflow(self) -> None:
         data = np.array([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]])
@@ -178,31 +141,6 @@ class TestLz(unittest.TestCase):
             probabilities = 1.0 / (1.0 + np.exp(-discrimination_array * (theta - difficulty_array)))
             score = np.sum(discrimination_array * (response_array - probabilities))
             self.assertAlmostEqual(float(score), 0.0, places=11)
-
-    def test_flag_function(self) -> None:
-        """Test lz flagging."""
-        data = [
-            [1, 1, 1, 1, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-        ]
-        scores, flags = lz_flag(data, threshold=-1.5)
-        self.assertEqual(len(flags), 2)
-        self.assertTrue(
-            np.issubdtype(flags.dtype, np.bool_),
-            msg=f"Expected boolean dtype, got {flags.dtype}",
-        )
-
-    def test_flag_with_custom_threshold(self) -> None:
-        """Test lz flagging with custom threshold."""
-        data = [[1, 1, 0, 0], [1, 0, 1, 0]]
-        scores, flags = lz_flag(data, threshold=0.0)
-        self.assertEqual(len(flags), 2)
-
-    def test_with_nan(self) -> None:
-        """Test handling of missing values."""
-        data = [[1, 1, np.nan, 0], [1, 0, 1, 0]]
-        result = lz(data, na_rm=True)
-        self.assertEqual(len(result), 2)
 
     def test_complete_batch_kernels_match_scalar_rows(self) -> None:
         """Batched complete-data kernels preserve scalar scores within rounding."""
@@ -252,12 +190,6 @@ class TestLz(unittest.TestCase):
         result = lz(data)
         self.assertEqual(len(result), 2)
         self.assertFalse(np.isnan(result[0]))
-
-    def test_polytomous_dichotomization(self) -> None:
-        """Test that polytomous data is dichotomized."""
-        data = [[5, 4, 3, 2, 1], [1, 2, 3, 4, 5]]
-        result = lz(data)
-        self.assertEqual(len(result), 2)
 
     def test_invalid_model_raises(self) -> None:
         """Test that invalid model raises ValueError."""

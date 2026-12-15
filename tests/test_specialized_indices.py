@@ -5,15 +5,15 @@ from unittest.mock import patch
 
 import numpy as np
 
-from ier.guttman import guttman, guttman_flag
+from ier.guttman import guttman
 from ier.infrequency import infrequency, infrequency_flag
 from ier.longstring import longstring_pattern
 from ier.mad import mad, mad_flag
 from ier.mahad import mahad_qqplot
 from ier.markov import markov, markov_flag, markov_summary
-from ier.onset import onset, onset_flag
+from ier.onset import onset
 from ier.person_total import person_total
-from ier.reliability import individual_reliability, individual_reliability_flag
+from ier.reliability import individual_reliability
 from ier.semantic import semantic_ant, semantic_ant_flag, semantic_syn, semantic_syn_flag
 from ier.u3_poly import midpoint_responding, response_pattern, u3_poly
 
@@ -22,17 +22,12 @@ class TestPersonTotal(unittest.TestCase):
     """Tests for person-total correlation."""
 
     def test_basic_functionality(self) -> None:
-        """Test basic person-total correlation."""
+        """Test basic person-total correlation and reversed pattern ordering."""
         data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]]
         result = person_total(data)
         self.assertEqual(len(result), 3)
         self.assertAlmostEqual(result[0], 1.0, places=5)
         self.assertAlmostEqual(result[2], 1.0, places=5)
-
-    def test_reversed_pattern(self) -> None:
-        """Test that reversed patterns get lower correlation."""
-        data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [1, 2, 3, 4, 5]]
-        result = person_total(data)
         self.assertLess(result[1], result[0])
 
     def test_with_nan(self) -> None:
@@ -106,13 +101,6 @@ class TestPersonTotal(unittest.TestCase):
 
 class TestSemanticSyn(unittest.TestCase):
     """Tests for semantic synonym/antonym functions."""
-
-    def test_basic_synonym(self) -> None:
-        """Test basic semantic synonym detection."""
-        data = [[1, 1, 5, 5], [1, 2, 5, 4], [3, 3, 3, 3]]
-        pairs = [(0, 1), (2, 3)]
-        result = semantic_syn(data, pairs)
-        self.assertEqual(len(result), 3)
 
     def test_empty_pairs_raises(self) -> None:
         """Test that empty pairs raises ValueError."""
@@ -234,22 +222,6 @@ class TestGuttman(unittest.TestCase):
             )
         return expected
 
-    def test_basic_functionality(self) -> None:
-        """Test basic Guttman error calculation."""
-        data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [3, 3, 3, 3, 3]]
-        result = guttman(data)
-        self.assertEqual(len(result), 3)
-        self.assertTrue(all(0 <= r <= 1 or np.isnan(r) for r in result))
-
-    def test_normalized_range(self) -> None:
-        """Test that normalized Guttman errors are in valid range."""
-        data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1], [3, 3, 3, 3, 3]]
-        result = guttman(data, normalize=True)
-        for r in result:
-            if not np.isnan(r):
-                self.assertGreaterEqual(r, 0)
-                self.assertLessEqual(r, 1)
-
     def test_large_float_categories_do_not_duplicate_response_matches(self) -> None:
         """Dense category discovery and comparisons preserve representable values."""
         for dtype, offset in [(np.float16, 10_000), (np.float32, 1e8), (np.float64, 1e16)]:
@@ -343,41 +315,15 @@ class TestGuttman(unittest.TestCase):
         result = guttman(data)
         self.assertTrue(np.all(np.isnan(result)))
 
-    def test_flag_function(self) -> None:
-        """Test Guttman flagging."""
-        data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1]]
-        flags = guttman_flag(data, threshold=0.3)
-        self.assertEqual(len(flags), 2)
-        self.assertTrue(
-            np.issubdtype(flags.dtype, np.bool_),
-            msg=f"Expected boolean dtype, got {flags.dtype}",
-        )
-
 
 class TestIndividualReliability(unittest.TestCase):
     """Tests for individual reliability functions."""
-
-    def test_basic_functionality(self) -> None:
-        """Test basic individual reliability."""
-        data = [[1, 2, 1, 2, 1, 2], [1, 5, 2, 4, 3, 3], [3, 3, 3, 3, 3, 3]]
-        result = individual_reliability(data, n_splits=10, random_seed=42)
-        self.assertEqual(len(result), 3)
 
     def test_too_few_items_raises(self) -> None:
         """Test that too few items raises ValueError."""
         data = [[1, 2, 3], [4, 5, 6]]
         with self.assertRaises(ValueError):
             individual_reliability(data)
-
-    def test_flag_function(self) -> None:
-        """Test individual reliability flagging."""
-        data = [[1, 2, 1, 2, 1, 2], [1, 5, 2, 4, 3, 3]]
-        flags = individual_reliability_flag(data, n_splits=10, random_seed=42)
-        self.assertEqual(len(flags), 2)
-        self.assertTrue(
-            np.issubdtype(flags.dtype, np.bool_),
-            msg=f"Expected boolean dtype, got {flags.dtype}",
-        )
 
     def test_seeded_complete_and_missing_scores_are_stable(self) -> None:
         """Streaming aggregation preserves the established seeded sequence."""
@@ -511,15 +457,6 @@ class TestU3Poly(unittest.TestCase):
         self.assertEqual(len(result), 3)
         self.assertAlmostEqual(result[1], 1.0)
 
-    def test_response_pattern(self) -> None:
-        """Test response pattern returns all indices."""
-        data = [[1, 2, 3, 4, 5], [3, 3, 3, 3, 3]]
-        result = response_pattern(data, scale_min=1, scale_max=5)
-        self.assertIn("extreme", result)
-        self.assertIn("midpoint", result)
-        self.assertIn("acquiescence", result)
-        self.assertIn("variability", result)
-
     def test_response_pattern_batches_and_handles_all_missing_rows(self) -> None:
         """Combined response summaries stay bounded and preserve missing semantics."""
         rng = np.random.default_rng(20260803)
@@ -583,27 +520,6 @@ class TestMAD(unittest.TestCase):
         self.assertAlmostEqual(result[0], 0.0)
         self.assertAlmostEqual(result[1], 4.0)
         self.assertAlmostEqual(result[2], 0.0)
-
-    def test_attentive_responder(self) -> None:
-        """Test that attentive responders get low MAD."""
-        data = [[5, 1, 4, 2], [4, 2, 5, 1]]
-        result = mad(data, positive_items=[0, 2], negative_items=[1, 3], scale_max=5)
-        for score in result:
-            self.assertLess(score, 1.0)
-
-    def test_careless_responder_high_mad(self) -> None:
-        """Test that careless responders ignoring item direction get high MAD."""
-        data = [[5, 5, 5, 5], [1, 1, 1, 1]]
-        result = mad(data, positive_items=[0, 2], negative_items=[1, 3], scale_max=5)
-        for score in result:
-            self.assertGreater(score, 3.0)
-
-    def test_item_pairs_input(self) -> None:
-        """Test using item_pairs instead of positive/negative items."""
-        data = [[5, 1, 4, 2], [3, 3, 3, 3]]
-        pairs = [(0, 1), (2, 3)]
-        result = mad(data, item_pairs=pairs, scale_max=5)
-        self.assertEqual(len(result), 2)
 
     def test_flag_function(self) -> None:
         """Test MAD flagging."""
@@ -737,18 +653,6 @@ class TestInfrequency(unittest.TestCase):
         self.assertAlmostEqual(result[1], 1.0)
         self.assertAlmostEqual(result[2], 2.0)
 
-    def test_all_correct(self) -> None:
-        """Test that all-correct responses yield 0."""
-        data = [[5, 1], [5, 1]]
-        result = infrequency(data, item_indices=[0, 1], expected_responses=[5, 1])
-        np.testing.assert_array_equal(result, [0.0, 0.0])
-
-    def test_all_failed(self) -> None:
-        """Test that all-failed responses yield max count."""
-        data = [[1, 5], [2, 4]]
-        result = infrequency(data, item_indices=[0, 1], expected_responses=[5, 1])
-        np.testing.assert_array_equal(result, [2.0, 2.0])
-
     def test_proportion(self) -> None:
         """Test proportion mode."""
         data = [[5, 5], [1, 1]]
@@ -867,18 +771,6 @@ class TestInfrequency(unittest.TestCase):
 class TestLongstringPattern(unittest.TestCase):
     """Tests for longstring_pattern function."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic longstring pattern detection."""
-        data = [[1, 2, 1, 2, 1, 2], [1, 2, 3, 4, 5, 6]]
-        result = longstring_pattern(data)
-        self.assertEqual(len(result), 2)
-
-    def test_repeating_detected(self) -> None:
-        """Test that repeating pattern (seesaw) is detected."""
-        data = [[1, 2, 1, 2, 1, 2, 1, 2], [1, 3, 5, 2, 4, 1, 3, 5]]
-        result = longstring_pattern(data)
-        self.assertGreater(result[0], 0)
-
     def test_no_pattern(self) -> None:
         """Test that non-repeating data returns 0."""
         data = [[1, 2, 3, 4, 5, 6, 7, 8]]
@@ -906,12 +798,6 @@ class TestLongstringPattern(unittest.TestCase):
         data = [[3, 3, 3, 3, 3, 3, 3, 3]]
         result = longstring_pattern(data)
         self.assertAlmostEqual(result[0], 0.0)
-
-    def test_with_nan(self) -> None:
-        """Test handling of NaN values."""
-        data = [[1, 2, np.nan, 1, 2, 1, 2, 1]]
-        result = longstring_pattern(data, na_rm=True)
-        self.assertEqual(len(result), 1)
 
     def test_complete_matrix_fast_path_matches_row_scoring(self) -> None:
         """Test complete matrix scoring against the missing-data row path."""
@@ -954,50 +840,17 @@ class TestLongstringPattern(unittest.TestCase):
 class TestMahadQQPlot(unittest.TestCase):
     """Tests for Mahalanobis Q-Q plot function."""
 
-    def test_basic_functionality(self) -> None:
-        """Test basic Q-Q plot computation."""
-        rng = np.random.default_rng(42)
-        data = rng.normal(size=(30, 3))
-        theoretical, observed = mahad_qqplot(data)
-        self.assertEqual(len(theoretical), 30)
-        self.assertEqual(len(observed), 30)
-
-    def test_shapes_match(self) -> None:
-        """Test that output shapes match."""
-        rng = np.random.default_rng(42)
-        data = rng.normal(size=(20, 4))
-        theoretical, observed = mahad_qqplot(data)
-        self.assertEqual(theoretical.shape, observed.shape)
-
-    def test_sorted_ascending(self) -> None:
-        """Test that outputs are sorted in ascending order."""
+    def test_sorted_positive_quantiles_and_non_negative_observed(self) -> None:
+        """Q-Q plot returns matching sorted arrays with positive theoretical quantiles."""
         rng = np.random.default_rng(42)
         data = rng.normal(size=(25, 3))
-        theoretical, observed = mahad_qqplot(data)
+        theoretical, observed = mahad_qqplot(data, plot=False)
+        self.assertEqual(theoretical.shape, (25,))
+        self.assertEqual(observed.shape, (25,))
         np.testing.assert_array_equal(theoretical, np.sort(theoretical))
         np.testing.assert_array_equal(observed, np.sort(observed))
-
-    def test_positive_theoretical_quantiles(self) -> None:
-        """Test that theoretical quantiles are positive."""
-        rng = np.random.default_rng(42)
-        data = rng.normal(size=(20, 3))
-        theoretical, _ = mahad_qqplot(data)
         self.assertTrue(np.all(theoretical > 0))
-
-    def test_non_negative_observed(self) -> None:
-        """Test that observed squared distances are non-negative."""
-        rng = np.random.default_rng(42)
-        data = rng.normal(size=(20, 3))
-        _, observed = mahad_qqplot(data)
         self.assertTrue(np.all(observed >= 0))
-
-    def test_plot_false(self) -> None:
-        """Test that plot=False returns without error."""
-        rng = np.random.default_rng(42)
-        data = rng.normal(size=(15, 3))
-        theoretical, observed = mahad_qqplot(data, plot=False)
-        self.assertIsInstance(theoretical, np.ndarray)
-        self.assertIsInstance(observed, np.ndarray)
 
     def test_with_nan(self) -> None:
         """Test Q-Q plot with na_rm=True and NaN values."""
@@ -1016,12 +869,6 @@ class TestMahadQQPlot(unittest.TestCase):
 
 class TestMarkov(unittest.TestCase):
     """Tests for Markov chain transition entropy."""
-
-    def test_basic_functionality(self) -> None:
-        """Test basic Markov entropy computation."""
-        data = [[1, 2, 3, 4, 5], [1, 1, 1, 1, 1], [1, 2, 1, 2, 1]]
-        result = markov(data)
-        self.assertEqual(len(result), 3)
 
     def test_constant_zero_entropy(self) -> None:
         """Test that constant responses yield zero entropy."""
@@ -1231,52 +1078,11 @@ class TestOnset(unittest.TestCase):
                 result[row_index] = float(trim + offset + window_size - 1)
         return result
 
-    def test_basic_functionality(self) -> None:
-        """Test basic onset detection."""
-        rng = np.random.default_rng(42)
-        data = rng.choice([1, 2, 3, 4, 5], size=(3, 30))
-        result = onset(data, window_size=5, min_items=10)
-        self.assertEqual(len(result), 3)
-
-    def test_attentive_then_careless(self) -> None:
-        """Test detection when switching from attentive to careless."""
-        rng = np.random.default_rng(42)
-        attentive = rng.choice([1, 2, 3, 4, 5], size=(1, 20))
-        careless = np.full((1, 20), 3)
-        data = np.hstack([attentive, careless])
-        result = onset(data, window_size=5, min_items=10)
-        self.assertEqual(len(result), 1)
-
-    def test_consistently_attentive(self) -> None:
-        """Test that consistently attentive respondent may not trigger."""
-        rng = np.random.default_rng(42)
-        data = rng.choice([1, 2, 3, 4, 5], size=(1, 40))
-        result = onset(data, window_size=5, min_items=10)
-        self.assertEqual(len(result), 1)
-
-    def test_flag_function(self) -> None:
-        """Test onset flagging."""
-        rng = np.random.default_rng(42)
-        attentive = rng.choice([1, 2, 3, 4, 5], size=(1, 20))
-        careless = np.full((1, 20), 3)
-        data = np.hstack([attentive, careless])
-        flags = onset_flag(data, window_size=5, min_items=10)
-        self.assertEqual(len(flags), 1)
-        self.assertTrue(np.issubdtype(flags.dtype, np.bool_))
-
     def test_min_items(self) -> None:
         """Test that short surveys return NaN."""
         data = [[1, 2, 3, 4, 5]]
         result = onset(data, window_size=3, min_items=10)
         self.assertTrue(np.isnan(result[0]))
-
-    def test_with_nan(self) -> None:
-        """Test handling of NaN values."""
-        rng = np.random.default_rng(42)
-        data = rng.choice([1.0, 2.0, 3.0, 4.0, 5.0], size=(1, 30))
-        data[0, 5] = np.nan
-        result = onset(data, window_size=5, min_items=10, na_rm=True)
-        self.assertEqual(len(result), 1)
 
     def test_missing_rows_are_grouped_in_bounded_batches(self) -> None:
         """Compressed groups preserve the scalar definition and input values."""

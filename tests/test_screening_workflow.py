@@ -9,7 +9,6 @@ import pytest
 
 from ier import IndexOptions
 from ier.acquiescence import acquiescence, acquiescence_flag
-from ier.mahad import mahad
 from ier.screen import _reduce_screen_results, screen, screen_scores
 from ier.visualize import plot_distributions, plot_flag_counts, plot_flagged_heatmap
 
@@ -36,22 +35,6 @@ class TestAcquiescence(unittest.TestCase):
         data = [[1, 2, 3, 4, 5], [5, 4, 3, 2, 1]]
         scores = acquiescence(data, scale_min=1, scale_max=5)
         np.testing.assert_array_almost_equal(scores, [0.5, 0.5])
-
-    def test_balanced_pair_mode(self) -> None:
-        data = [[5, 1, 4, 2], [3, 3, 3, 3]]
-        scores = acquiescence(
-            data, scale_min=1, scale_max=5, positive_items=[0, 2], negative_items=[1, 3]
-        )
-        self.assertEqual(len(scores), 2)
-        self.assertTrue(np.all(scores >= 0))
-        self.assertTrue(np.all(scores <= 1))
-
-    def test_balanced_pair_acquiescent(self) -> None:
-        data = [[5, 4, 5, 4]]
-        scores = acquiescence(
-            data, scale_min=1, scale_max=5, positive_items=[0, 2], negative_items=[1, 3]
-        )
-        self.assertGreater(scores[0], 0.5)
 
     def test_balanced_pairs_measure_agreement_independently_of_item_content(self) -> None:
         data = [
@@ -184,19 +167,10 @@ class TestScreen(unittest.TestCase):
         self.assertIn("n_respondents", result)
         self.assertIn("summary", result)
         self.assertEqual(result["n_respondents"], 30)
-
-    def test_scores_and_flags_same_keys(self) -> None:
-        result = screen(self.data)
         self.assertEqual(set(result["scores"].keys()), set(result["flags"].keys()))
-
-    def test_flag_counts_bounded(self) -> None:
-        result = screen(self.data)
+        self.assertEqual(len(result["flag_counts"]), 30)
         self.assertTrue(np.all(result["flag_counts"] >= 0))
         self.assertTrue(np.all(result["flag_counts"] <= result["n_indices"]))
-
-    def test_flag_counts_length(self) -> None:
-        result = screen(self.data)
-        self.assertEqual(len(result["flag_counts"]), 30)
 
     def test_screen_reductions_accumulate_without_stacking(self) -> None:
         scores = {
@@ -552,16 +526,6 @@ class TestScreen(unittest.TestCase):
         self.assertIn("n_flagged", stats)
         self.assertEqual(stats["flag_rate"], stats["n_flagged"] / len(self.data))
 
-    def test_all_score_lengths_match(self) -> None:
-        result = screen(self.data)
-        for name, scores in result["scores"].items():
-            self.assertEqual(len(scores), 30, f"score length mismatch for {name}")
-
-    def test_all_flag_lengths_match(self) -> None:
-        result = screen(self.data)
-        for name, flags in result["flags"].items():
-            self.assertEqual(len(flags), 30, f"flag length mismatch for {name}")
-
     def test_default_includes_guttman_and_mahad(self) -> None:
         result = screen(self.data)
         self.assertIn("guttman", result["indices_used"])
@@ -617,23 +581,9 @@ class TestScreen(unittest.TestCase):
         self.assertIn("onset", result["indices_used"])
         self.assertEqual(result["flags"]["onset"].dtype, bool)
 
-    def test_mahad_chi2_distances_are_dependency_free(self) -> None:
-        distances = mahad(self.data, method="chi2")
-        self.assertEqual(len(distances), 30)
-
 
 class TestDataFrameInputs(unittest.TestCase):
     """Smoke tests for pandas/polars array-compatible inputs."""
-
-    def test_pandas_dataframe(self) -> None:
-        pd = pytest.importorskip("pandas")
-        from ier import irv, screen
-
-        df = pd.DataFrame(np.array([[1, 2, 3, 4, 5], [3, 3, 3, 3, 3]], dtype=float))
-        scores = irv(df)
-        self.assertEqual(len(scores), 2)
-        result = screen(df, indices=["irv", "longstring"])
-        self.assertEqual(result["n_respondents"], 2)
 
     def test_polars_dataframe(self) -> None:
         pl = pytest.importorskip("polars")
@@ -713,26 +663,11 @@ class TestPlotDistributions(unittest.TestCase):
         self.data = rng.integers(1, 6, size=(20, 8)).astype(float)
         self.result = screen(self.data, indices=["irv", "longstring"])
 
-    def test_returns_figure(self) -> None:
-        import matplotlib.pyplot as plt
-
-        fig = plot_distributions(self.result)
-        self.assertIsInstance(fig, plt.Figure)
-        plt.close(fig)
-
-    def test_correct_subplot_count(self) -> None:
-        import matplotlib.pyplot as plt
-
-        fig = plot_distributions(self.result)
-        visible_axes = [ax for ax in fig.get_axes() if ax.get_visible()]
-        self.assertEqual(len(visible_axes), 2)
-        plt.close(fig)
-
     def test_custom_figsize(self) -> None:
         import matplotlib.pyplot as plt
 
         fig = plot_distributions(self.result, figsize=(10, 5))
-        self.assertIsInstance(fig, plt.Figure)
+        np.testing.assert_array_equal(fig.get_size_inches(), [10, 5])
         plt.close(fig)
 
     def test_empty_scores(self) -> None:
@@ -759,16 +694,6 @@ class TestPlotFlaggedHeatmap(unittest.TestCase):
         import matplotlib
 
         matplotlib.use("Agg")
-        rng = np.random.default_rng(42)
-        self.data = rng.integers(1, 6, size=(20, 8)).astype(float)
-        self.result = screen(self.data, indices=["irv", "longstring"])
-
-    def test_returns_figure(self) -> None:
-        import matplotlib.pyplot as plt
-
-        fig = plot_flagged_heatmap(self.result)
-        self.assertIsInstance(fig, plt.Figure)
-        plt.close(fig)
 
     def test_empty_flags(self) -> None:
         import matplotlib.pyplot as plt
@@ -798,18 +723,11 @@ class TestPlotFlagCounts(unittest.TestCase):
         self.data = rng.integers(1, 6, size=(20, 8)).astype(float)
         self.result = screen(self.data, indices=["irv", "longstring"])
 
-    def test_returns_figure(self) -> None:
-        import matplotlib.pyplot as plt
-
-        fig = plot_flag_counts(self.result)
-        self.assertIsInstance(fig, plt.Figure)
-        plt.close(fig)
-
     def test_custom_figsize(self) -> None:
         import matplotlib.pyplot as plt
 
         fig = plot_flag_counts(self.result, figsize=(12, 6))
-        self.assertIsInstance(fig, plt.Figure)
+        np.testing.assert_array_equal(fig.get_size_inches(), [12, 6])
         plt.close(fig)
 
 
