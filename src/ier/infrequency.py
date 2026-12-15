@@ -24,7 +24,12 @@ import numpy as np
 
 from ier._flagging import validate_threshold
 from ier._row_statistics import row_slices
-from ier._validation import MatrixLike, validate_item_indices, validate_matrix_input
+from ier._validation import (
+    MatrixLike,
+    validate_boolean,
+    validate_item_indices,
+    validate_matrix_input,
+)
 from ier.types import InfrequencyMissingPolicy
 
 _MISSING_POLICIES = {"pass", "fail", "omit", "propagate"}
@@ -226,8 +231,7 @@ def infrequency(
     x_array = validate_matrix_input(x)
     n_cols = x_array.shape[1]
 
-    if not isinstance(proportion, bool):
-        raise ValueError("proportion must be a boolean")
+    proportion = validate_boolean(proportion, name="proportion")
     if not isinstance(missing, str) or missing not in _MISSING_POLICIES:
         raise ValueError(f"missing must be one of: {sorted(_MISSING_POLICIES)}")
     if (expected_responses is None) == (acceptable_ranges is None):
@@ -315,8 +319,7 @@ def infrequency_flag(
         >>> print(flags)
         [False False  True]
     """
-    if not isinstance(proportion, bool):
-        raise ValueError("proportion must be a boolean")
+    proportion = validate_boolean(proportion, name="proportion")
     resolved_threshold = validate_threshold(threshold)
     assert resolved_threshold is not None
     if resolved_threshold < 0:

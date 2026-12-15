@@ -108,13 +108,6 @@ def _resolve_composite_weights(
     return {**dict.fromkeys(indices, 1.0), **overrides}
 
 
-def _validate_standardize(standardize: bool) -> bool:
-    """Return a validated score-standardization control."""
-    if not isinstance(standardize, bool):
-        raise ValueError("standardize must be a boolean")
-    return standardize
-
-
 def _combine_scores(
     index_scores: dict[str, np.ndarray],
     diagnostics: dict[str, str],
@@ -189,9 +182,8 @@ def _run_composite(
 ) -> _CompositeRun:
     """Validate one raw-matrix request, score its indices, and reduce them once."""
     workers = validate_worker_count(workers)
-    standardize = _validate_standardize(standardize)
-    if not isinstance(strict, bool):
-        raise ValueError("strict must be a boolean")
+    standardize = validate_boolean(standardize, name="standardize")
+    strict = validate_boolean(strict, name="strict")
     resolved = resolve_index_options(options)
     selected = _select_composite_indices(indices, method, resolved)
     resolved_weights = _resolve_composite_weights(weights, selected)
@@ -318,7 +310,7 @@ def _precomputed_run(
     indices = [*validated_scores, *retained_errors]
     if method not in ("mean", "sum", "max"):
         raise ValueError("method must be 'mean', 'sum', or 'max' for precomputed scores")
-    standardize = _validate_standardize(standardize)
+    standardize = validate_boolean(standardize, name="standardize")
     resolved_weights = _resolve_composite_weights(weights, indices)
     min_valid_indices = validate_min_valid_indices(min_valid_indices, len(indices))
     return _reduce_prepared(

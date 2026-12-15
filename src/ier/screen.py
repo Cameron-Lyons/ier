@@ -28,16 +28,12 @@ from ier._registry import (
 from ier._summary import observed_summary_stats
 from ier._validation import (
     MatrixLike,
+    validate_boolean,
     validate_integer,
     validate_matrix_input,
     validate_score_vectors,
 )
 from ier.types import IndexThresholdSourceMap, ScreenIndexSummary, ScreenResult
-
-
-def _validate_min_flags(min_flags: int) -> int:
-    """Return a validated respondent-level consensus threshold."""
-    return validate_integer(min_flags, message="min_flags must be a positive integer", minimum=1)
 
 
 def _tail_override_rule(
@@ -83,7 +79,9 @@ def _resolve_screen_rules(
 ) -> _ScreenRules:
     """Validate screening decisions for selected indices in one fixed order."""
     percentile = validate_percentile(percentile)
-    min_flags = _validate_min_flags(min_flags)
+    min_flags = validate_integer(
+        min_flags, message="min_flags must be a positive integer", minimum=1
+    )
     min_valid_indices = validate_min_valid_indices(min_valid_indices, len(indices))
     fixed_thresholds = resolve_index_overrides(
         thresholds,
@@ -388,8 +386,7 @@ def screen(
         [False, True, False, False, True, False]
     """
     workers = validate_worker_count(workers)
-    if not isinstance(strict, bool):
-        raise ValueError("strict must be a boolean")
+    strict = validate_boolean(strict, name="strict")
     if indices is None:
         indices = default_screen_indices()
     else:
