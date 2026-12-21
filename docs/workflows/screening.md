@@ -300,9 +300,7 @@ from ier import screen, screen_scores
 
 initial = screen(data, indices=["irv", "longstring", "mahad"])
 
-lenient = screen_scores(
-    initial["scores"], errors=initial["errors"], percentile=90, min_flags=1
-)
+lenient = screen_scores(initial["scores"], errors=initial["errors"], percentile=90, min_flags=1)
 strict = screen_scores(
     initial["scores"],
     errors=initial["errors"],
@@ -336,13 +334,18 @@ it later:
 from ier import load_score_archive, save_score_archive, screen_scores
 
 save_score_archive(
-    "screening-scores.npz", result["scores"], errors=result["errors"],
+    "screening-scores.npz",
+    result["scores"],
+    errors=result["errors"],
     n_respondents=result["n_respondents"],
 )
 saved = load_score_archive("screening-scores.npz")
 revised = screen_scores(
-    saved["scores"], errors=saved["errors"], n_respondents=saved["n_respondents"],
-    percentile=99, min_flags=3,
+    saved["scores"],
+    errors=saved["errors"],
+    n_respondents=saved["n_respondents"],
+    percentile=99,
+    min_flags=3,
 )
 ```
 

@@ -443,6 +443,15 @@ def _assert_matches_numpy(destination: Path, names: list[str]) -> None:
             np.testing.assert_array_equal(actual, expected, err_msg=name)
 
 
+def test_member_reader_rejects_archives_without_a_zip_container(tmp_path: Path) -> None:
+    destination = tmp_path / "values.npz"
+    _write_members(destination, {"values": np.asarray([1.0])}, compression=ZIP_STORED)
+    with np.load(destination, allow_pickle=False) as archive:
+        archive.zip = None
+        with pytest.raises(ValueError, match="not backed by a ZIP container"):
+            read_npz_member(archive, "values")
+
+
 @pytest.mark.parametrize("version", [(1, 0), (2, 0), (3, 0)])
 @pytest.mark.parametrize("compression", [ZIP_STORED, ZIP_DEFLATED])
 def test_member_reader_matches_numpy_for_layouts_byte_orders_and_dtypes(
