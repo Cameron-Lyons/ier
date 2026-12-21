@@ -20,7 +20,7 @@ PROJECT: dict[str, object] = {
     "license": "MIT",
     "license-files": ["LICENSE"],
     "requires-python": ">=3.11",
-    "dependencies": ["numpy>=1.26.0,<2.5"],
+    "dependencies": ["numpy>=2.0.2,<2.5"],
     "scripts": {"ier": "ier.cli:main"},
 }
 SOURCES = {

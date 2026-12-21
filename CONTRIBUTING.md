@@ -54,7 +54,7 @@ uv run --no-sync mkdocs build --strict
 
 CI selects and verifies each supported Python interpreter explicitly across
 Linux, macOS, and Windows. Additional jobs run the complete test suite against
-the declared minimum NumPy version, 1.26.0, on Python 3.11 and the newest release
+the declared minimum NumPy version, 2.0.2, on Python 3.11 and the newest release
 within the supported range on Python 3.14, using locked integration tools.
 Project/lock version consistency is checked even when the PR has the
 `no-version-bump` label. Every test environment enforces warnings as errors and

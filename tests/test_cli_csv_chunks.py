@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import gc
+import warnings
 import zipfile
 from io import BytesIO, StringIO
 from typing import TYPE_CHECKING, Any
@@ -755,6 +757,21 @@ def test_parse_errors_name_the_data_row_and_column(
         f"failed to parse numeric matrix from {source}: {location}: "
         f"could not convert string to float: {token!r}"
     )
+
+
+def test_parse_errors_close_input_before_exception_tracebacks_are_collected(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "responses.csv"
+    source.write_text("1,2\n3,x\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="failed to parse numeric matrix") as raised:
+        _load_input(source, ",")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ResourceWarning)
+        gc.collect()
+    assert "could not convert string to float" in str(raised.value)
 
 
 def test_command_reports_metadata_column_parse_failure(
