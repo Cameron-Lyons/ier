@@ -239,9 +239,7 @@ save_score_archive(
     errors=initial["errors"],
 )
 saved = load_score_archive("raw-components.npz")
-reweighted = composite_scores(
-    saved["scores"], errors=saved["errors"], weights={"irv": 2.0}
-)
+reweighted = composite_scores(saved["scores"], errors=saved["errors"], weights={"irv": 2.0})
 ```
 
 Aggregate-only composite archives intentionally fail this load because they do
@@ -259,9 +257,7 @@ order of the remaining components:
 from ier import composite_scores, screen
 
 screened = screen(data)
-reused = composite_scores(
-    screened["scores"], errors=screened["errors"], unsupported="drop"
-)
+reused = composite_scores(screened["scores"], errors=screened["errors"], unsupported="drop")
 ```
 
 Unknown index names still raise in this mode, and a mapping without any

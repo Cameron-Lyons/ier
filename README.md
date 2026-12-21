@@ -98,12 +98,15 @@ compatibility alias.
 import numpy as np
 from ier import IndexOptions, composite, composite_probability, irv, irv_flag, screen
 
-data = np.array([
-    [1, 2, 3, 4, 5, 4],
-    [2, 3, 4, 3, 2, 1],
-    [3, 3, 3, 3, 3, 3],
-    [1, 5, 1, 5, 1, 5],
-], dtype=float)
+data = np.array(
+    [
+        [1, 2, 3, 4, 5, 4],
+        [2, 3, 4, 3, 2, 1],
+        [3, 3, 3, 3, 3, 3],
+        [1, 5, 1, 5, 1, 5],
+    ],
+    dtype=float,
+)
 
 print("IRV:", irv(data))
 

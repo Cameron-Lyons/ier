@@ -262,8 +262,7 @@ def plot_flagged_heatmap(
     masked_array = cast("Callable[..., np.ndarray]", np.ma.array)
     plotted_flags = masked_array(flag_matrix, mask=unavailable, copy=False)
 
-    colormap = plt.get_cmap(cmap).copy()
-    colormap.set_bad(_UNAVAILABLE_COLOR)
+    colormap = plt.get_cmap(cmap).with_extremes(bad=_UNAVAILABLE_COLOR)
 
     if figsize is None:
         figsize = (
@@ -510,8 +509,9 @@ def plot_index_agreement(
 
     correlation = kind == "spearman"
     values = matrix / max(screen_result["n_respondents"], 1) if kind == "overlap" else matrix
-    colormap = plt.get_cmap(cmap or ("RdBu_r" if correlation else "viridis")).copy()
-    colormap.set_bad(_UNAVAILABLE_COLOR)
+    colormap = plt.get_cmap(cmap or ("RdBu_r" if correlation else "viridis")).with_extremes(
+        bad=_UNAVAILABLE_COLOR
+    )
 
     if figsize is None:
         side = min(12.0, max(4.0, 0.7 * n_indices + 2.0))

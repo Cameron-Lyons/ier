@@ -18,7 +18,7 @@ import numpy as np
 from ier._cli_streams import _is_compressed_npy_path, _open_text_path
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator, Sequence
+    from collections.abc import Callable, Generator, Iterator, Sequence
 
 HeaderMode = Literal["auto", "present", "absent"]
 DelimiterMethod = Literal["explicit", "sniffer", "fallback", "whitespace"]
@@ -283,7 +283,7 @@ def _iter_rows(
     *,
     header_expected: bool = False,
     report: _InputReport | None = None,
-) -> Iterator[list[str]]:
+) -> Generator[list[str]]:
     """Yield plain, compressed, or standard-input delimited rows."""
     if delimiter is not None and (len(delimiter) != 1 or delimiter in "\r\n"):
         raise ValueError("delimiter must be exactly one non-newline character")
@@ -440,109 +440,114 @@ def _load_input(
         or exclude_columns is not None
         or header_mode == "present"
     )
-    row_iterator = iter(
-        _iter_rows(path, delimiter, skip_rows, header_expected=header_expected, report=report)
+    row_iterator = _iter_rows(
+        path, delimiter, skip_rows, header_expected=header_expected, report=report
     )
-    first_row = next(row_iterator)
+    try:
+        first_row = next(row_iterator)
 
-    header: list[str] | None = None
-    column_names: list[str] | None = None
-    header_decision: HeaderDecision = "absent"
-    if header_expected:
-        header = [cell.strip() for cell in first_row]
-        column_names = header
-        data_rows: Iterator[list[str]] = row_iterator
-        expected_width = len(header)
-        width_reference = "the header"
-        header_decision = "present"
-    elif header_mode == "auto" and _row_starts_with_non_numeric_value(
-        first_row, missing_value_tokens
-    ):
-        column_names = [cell.strip() for cell in first_row]
-        data_rows = row_iterator
-        expected_width = len(first_row)
-        width_reference = "the header"
-        header_decision = "auto-detected"
-    else:
-        data_rows = chain((first_row,), row_iterator)
-        expected_width = len(first_row)
-        width_reference = "the first data row"
+        header: list[str] | None = None
+        column_names: list[str] | None = None
+        header_decision: HeaderDecision = "absent"
+        if header_expected:
+            header = [cell.strip() for cell in first_row]
+            column_names = header
+            data_rows: Iterator[list[str]] = row_iterator
+            expected_width = len(header)
+            width_reference = "the header"
+            header_decision = "present"
+        elif header_mode == "auto" and _row_starts_with_non_numeric_value(
+            first_row, missing_value_tokens
+        ):
+            column_names = [cell.strip() for cell in first_row]
+            data_rows = row_iterator
+            expected_width = len(first_row)
+            width_reference = "the header"
+            header_decision = "auto-detected"
+        else:
+            data_rows = chain((first_row,), row_iterator)
+            expected_width = len(first_row)
+            width_reference = "the first data row"
 
-    id_index, item_indices = _resolve_item_indices(
-        header, id_column, item_columns, item_patterns, exclude_columns
-    )
-    if report is not None:
-        report.header = header_decision
-        report.column_names = column_names
-        report.n_columns = expected_width
-        report.id_index = id_index
-        report.item_indices = item_indices
+        id_index, item_indices = _resolve_item_indices(
+            header, id_column, item_columns, item_patterns, exclude_columns
+        )
+        if report is not None:
+            report.header = header_decision
+            report.column_names = column_names
+            report.n_columns = expected_width
+            report.id_index = id_index
+            report.item_indices = item_indices
 
-    identifiers: list[str] | None = [] if id_index is not None else None
-    seen_identifiers: set[str] = set()
-    numeric_values = array("d")
-    n_rows = 0
-    n_items = len(item_indices) if item_indices is not None else None
-    select = _cell_selector(item_indices)
-    fast_rows = not any(_parses_as_float(token) for token in missing_value_tokens)
+        identifiers: list[str] | None = [] if id_index is not None else None
+        seen_identifiers: set[str] = set()
+        numeric_values = array("d")
+        n_rows = 0
+        n_items = len(item_indices) if item_indices is not None else None
+        select = _cell_selector(item_indices)
+        fast_rows = not any(_parses_as_float(token) for token in missing_value_tokens)
 
-    for row in data_rows:
-        if len(row) != expected_width:
-            raise ValueError(
-                f"jagged delimited input in {source}: data row {n_rows + 1} has "
-                f"{len(row)} columns; expected {expected_width} to match {width_reference}"
-            )
-
-        if id_index is not None:
-            assert identifiers is not None
-            identifier = row[id_index].strip()
-            if not identifier:
-                raise ValueError(f"ID column '{id_column}' contains blank values")
-            if identifier in seen_identifiers:
-                raise ValueError(f"ID column '{id_column}' contains duplicate values")
-            identifiers.append(identifier)
-            seen_identifiers.add(identifier)
-
-        cells = select(row) if select is not None else row
-        start = len(numeric_values)
-        if fast_rows:
-            try:
-                numeric_values.extend(map(float, cells))
-            except ValueError:
-                cells = cells[len(numeric_values) - start :]
-            else:
-                cells = ()
-        if cells:
-            try:
-                if missing_value_tokens:
-                    numeric_values.extend(
-                        _parse_numeric_cell_with_missing_values(cell, missing_value_tokens)
-                        for cell in cells
-                    )
-                else:
-                    numeric_values.extend(map(_parse_numeric_cell, cells))
-            except ValueError as err:
-                offset = len(numeric_values) - start
-                column = item_indices[offset] if item_indices is not None else offset
-                location = (
-                    f"column {column + 1}"
-                    if column_names is None
-                    else f"column {column_names[column]!r} (position {column + 1})"
-                )
+        for row in data_rows:
+            if len(row) != expected_width:
                 raise ValueError(
-                    f"failed to parse numeric matrix from {source}: "
-                    f"data row {n_rows + 1}, {location}: {err}"
-                ) from err
+                    f"jagged delimited input in {source}: data row {n_rows + 1} has "
+                    f"{len(row)} columns; expected {expected_width} to match {width_reference}"
+                )
 
-        if n_items is None:
-            n_items = len(row)
-        n_rows += 1
+            if id_index is not None:
+                assert identifiers is not None
+                identifier = row[id_index].strip()
+                if not identifier:
+                    raise ValueError(f"ID column '{id_column}' contains blank values")
+                if identifier in seen_identifiers:
+                    raise ValueError(f"ID column '{id_column}' contains duplicate values")
+                identifiers.append(identifier)
+                seen_identifiers.add(identifier)
 
-    if n_rows == 0 or n_items is None:
-        raise ValueError(f"no numeric data rows found in {source}")
+            cells = select(row) if select is not None else row
+            start = len(numeric_values)
+            if fast_rows:
+                try:
+                    numeric_values.extend(map(float, cells))
+                except ValueError:
+                    cells = cells[len(numeric_values) - start :]
+                else:
+                    cells = ()
+            if cells:
+                try:
+                    if missing_value_tokens:
+                        numeric_values.extend(
+                            _parse_numeric_cell_with_missing_values(cell, missing_value_tokens)
+                            for cell in cells
+                        )
+                    else:
+                        numeric_values.extend(map(_parse_numeric_cell, cells))
+                except ValueError as err:
+                    offset = len(numeric_values) - start
+                    column = item_indices[offset] if item_indices is not None else offset
+                    location = (
+                        f"column {column + 1}"
+                        if column_names is None
+                        else f"column {column_names[column]!r} (position {column + 1})"
+                    )
+                    raise ValueError(
+                        f"failed to parse numeric matrix from {source}: "
+                        f"data row {n_rows + 1}, {location}: {err}"
+                    ) from err
 
-    matrix = np.frombuffer(numeric_values, dtype=np.float64).reshape(n_rows, n_items)
-    return matrix, identifiers
+            if n_items is None:
+                n_items = len(row)
+            n_rows += 1
+
+        if n_rows == 0 or n_items is None:
+            raise ValueError(f"no numeric data rows found in {source}")
+
+        matrix = np.frombuffer(numeric_values, dtype=np.float64).reshape(n_rows, n_items)
+        return matrix, identifiers
+    finally:
+        # Close before exception tracebacks keep this frame alive; otherwise the
+        # open text handle survives until a later gc.collect() and trips -Werror.
+        row_iterator.close()
 
 
 def _parse_applicable_cell(cell: str) -> bool:
@@ -582,18 +587,24 @@ def _load_applicable_mask(path: Path, shape: tuple[int, int]) -> np.ndarray:
         n_rows, n_items = shape
         values = bytearray()
         found_rows = 0
-        for found_rows, row in enumerate(_iter_rows(path, None), start=1):
-            if found_rows > n_rows:
-                raise ValueError(f"mask must have shape {shape}; contains more than {n_rows} rows")
-            if len(row) != n_items:
-                raise ValueError(
-                    f"mask must have shape {shape}; row {found_rows} has {len(row)} columns"
-                )
-            for column, cell in enumerate(row, start=1):
-                try:
-                    values.append(_parse_applicable_cell(cell))
-                except ValueError as err:
-                    raise ValueError(f"row {found_rows}, column {column}: {err}") from err
+        row_iterator = _iter_rows(path, None)
+        try:
+            for found_rows, row in enumerate(row_iterator, start=1):
+                if found_rows > n_rows:
+                    raise ValueError(
+                        f"mask must have shape {shape}; contains more than {n_rows} rows"
+                    )
+                if len(row) != n_items:
+                    raise ValueError(
+                        f"mask must have shape {shape}; row {found_rows} has {len(row)} columns"
+                    )
+                for column, cell in enumerate(row, start=1):
+                    try:
+                        values.append(_parse_applicable_cell(cell))
+                    except ValueError as err:
+                        raise ValueError(f"row {found_rows}, column {column}: {err}") from err
+        finally:
+            row_iterator.close()
         if found_rows != n_rows:
             raise ValueError(f"mask must have shape {shape}, got {(found_rows, n_items)}")
         return np.frombuffer(values, dtype=np.bool_).reshape(shape)

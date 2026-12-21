@@ -25,7 +25,7 @@ PROJECT: dict[str, object] = {
     "version": "1.2.3",
     "license": "MIT",
     "requires-python": ">=3.11",
-    "dependencies": ["numpy>=1.26.0,<2.5"],
+    "dependencies": ["numpy>=2.0.2,<2.5"],
     "scripts": {"ier": "ier.cli:main"},
 }
 PACKAGE_FILES = {
@@ -51,7 +51,7 @@ def _metadata(**overrides: str) -> bytes:
         "License-Expression": "MIT",
         "Requires-Python": ">=3.11",
         "License-File": "LICENSE",
-        "Requires-Dist": "numpy<2.5,>=1.26.0",
+        "Requires-Dist": "numpy<2.5,>=2.0.2",
     }
     headers.update(overrides)
     return ("\n".join(f"{name}: {value}" for name, value in headers.items()) + "\n\n").encode()
@@ -106,7 +106,7 @@ def _sdist_members() -> dict[str, bytes]:
         f"{SDIST_ROOT}/pyproject.toml": (
             b'[project]\nname = "insufficient-effort"\nversion = "1.2.3"\n'
             b'license = "MIT"\nrequires-python = ">=3.11"\n'
-            b'dependencies = ["numpy>=1.26.0,<2.5"]\n'
+            b'dependencies = ["numpy>=2.0.2,<2.5"]\n'
             b'[project.scripts]\nier = "ier.cli:main"\n'
         ),
     }
@@ -733,8 +733,8 @@ def test_distributions_reject_stale_source_contents(tmp_path: Path, name: str, k
 @pytest.mark.parametrize(
     "before,after,key",
     [
-        (b"numpy>=1.26.0,<2.5", b"numpy>=1.26.0", "dependencies"),
-        (b'dependencies = ["numpy>=1.26.0,<2.5"]\n', b"", "dependencies"),
+        (b"numpy>=2.0.2,<2.5", b"numpy>=2.0.2", "dependencies"),
+        (b'dependencies = ["numpy>=2.0.2,<2.5"]\n', b"", "dependencies"),
         (b'ier = "ier.cli:main"', b'ier = "ier.cli:missing"', "scripts"),
         (b"[project.scripts]", b'dynamic = ["description"]\n[project.scripts]', "dynamic"),
     ],
@@ -757,20 +757,20 @@ def test_sdist_rejects_bundled_dependency_and_entry_point_drift(
     "requirement",
     [
         None,
-        "numpy>=1.26.0",
-        "numpy>=1.27.0,<2.5",
-        'numpy>=1.26.0,<2.5; extra == "plot"',
-        "unrelated-package>=1.26.0,<2.5",
-        "numpy=>1.26.0",
-        "numpy<2.5,>=1.26.0\nRequires-Dist: numpy<2.5,>=1.26.0",
+        "numpy>=2.0.2",
+        "numpy>=2.1.0,<2.5",
+        'numpy>=2.0.2,<2.5; extra == "plot"',
+        "unrelated-package>=2.0.2,<2.5",
+        "numpy=>2.0.2",
+        "numpy<2.5,>=2.0.2\nRequires-Dist: numpy<2.5,>=2.0.2",
     ],
 )
 def test_distributions_reject_missing_wrong_or_duplicate_runtime_requirements(
     tmp_path: Path, kind: str, requirement: str | None
 ) -> None:
-    metadata = _metadata(**{"Requires-Dist": requirement or "numpy<2.5,>=1.26.0"})
+    metadata = _metadata(**{"Requires-Dist": requirement or "numpy<2.5,>=2.0.2"})
     if requirement is None:
-        metadata = metadata.replace(b"Requires-Dist: numpy<2.5,>=1.26.0\n", b"")
+        metadata = metadata.replace(b"Requires-Dist: numpy<2.5,>=2.0.2\n", b"")
     if kind == "wheel":
         path = tmp_path / "wrong-dependency.whl"
         members = _wheel_members()

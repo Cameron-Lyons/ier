@@ -26,12 +26,15 @@ _MAX_HEADER_SIZE = 10_000
 
 def read_npz_member(archive: NpzFile, name: str) -> np.ndarray:
     """Check an NPY header and its byte count before NumPy allocates the array."""
+    zip_file = archive.zip
+    if zip_file is None:
+        raise ValueError("NPZ archive is not backed by a ZIP container")
     try:
-        info = archive.zip.getinfo(name)
+        info = zip_file.getinfo(name)
     except KeyError:
-        info = archive.zip.getinfo(f"{name}.npy")
+        info = zip_file.getinfo(f"{name}.npy")
 
-    with archive.zip.open(info) as member:
+    with zip_file.open(info) as member:
         read_magic = cast("Callable[[IO[bytes]], tuple[int, int]]", np.lib.format.read_magic)
         version = read_magic(member)
         if version not in {(1, 0), (2, 0), (3, 0)}:

@@ -104,12 +104,15 @@ pairwise comparisons rather than failing on NaNs.
 import numpy as np
 from ier import irv, mahad
 
-data = np.array([
-    [1, 2],
-    [2, 3],
-    [np.nan, 4],
-    [3, 4],
-], dtype=float)
+data = np.array(
+    [
+        [1, 2],
+        [2, 3],
+        [np.nan, 4],
+        [3, 4],
+    ],
+    dtype=float,
+)
 
 irv(data, na_rm=True)
 mahad(data, na_rm=True, method="iqr")

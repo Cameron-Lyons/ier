@@ -25,11 +25,14 @@ is retained as an empty compatibility alias.
 import numpy as np
 from ier import IndexOptions, composite, screen
 
-data = np.array([
-    [1, 2, 3, 4, 5, 4],
-    [3, 3, 3, 3, 3, 3],
-    [1, 5, 1, 5, 1, 5],
-], dtype=float)
+data = np.array(
+    [
+        [1, 2, 3, 4, 5, 4],
+        [3, 3, 3, 3, 3, 3],
+        [1, 5, 1, 5, 1, 5],
+    ],
+    dtype=float,
+)
 
 result = screen(data, options=IndexOptions(scale_min=1, scale_max=5))
 print(result["flag_counts"])
